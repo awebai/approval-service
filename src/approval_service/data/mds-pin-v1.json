@@ -1,13 +1,13 @@
 {
   "version": 1,
-  "minimum_sequence": 303,
-  "retrieved_at": "2026-11-27T16:40:01.179071+00:00",
-  "next_update": "2026-12-01",
-  "valid_until": "2026-12-01T00:00:00Z",
+  "minimum_sequence": 308,
+  "retrieved_at": "2026-12-11T23:30:37.066651+00:00",
+  "next_update": "2027-01-01",
+  "valid_until": "2026-12-18T06:25:42Z",
   "artifacts": {
     "blob": {
       "url": "https://mds.fidoalliance.org/",
-      "sha256": "249feb898909acb807bb035641bea72b159900d9385f13bcad5a08f8d5691710",
+      "sha256": "d6f0aa88ddb94e1978672809d4dd7aa2b51f38350b8180ea628a0b8f2e666b6a",
       "max_bytes": 33554432
     },
     "root": {
@@ -18,7 +18,7 @@
     "crls": [
       {
         "url": "https://crl.globalsign.com/gsgccr46evtlsca2025.crl",
-        "sha256": "32d389e5d993f467e8e754e47dfe4c03a6a299d5b1b215164255ef06bc9bdd5d",
+        "sha256": "a26a72eea68980ee9ff7a21a1a8808a8fcc31b4718b40396364f561a1c8811f5",
         "max_bytes": 1048576
       },
       {
