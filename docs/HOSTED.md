@@ -140,23 +140,101 @@ applies. When Cloudflare changes its ranges, update `render.yaml` and redeploy.
 when its attestation verifies against the FIDO metadata the service has
 loaded; a key without attestation is graded as a passkey. It needs the FIDO
 metadata pin file and a persistent cache of the exact artifacts that pin names,
-both on the Render disk.
+both on the Render disk `awsign-metadata` at `/var/lib/awsign`:
 
-- The disk survives deploys and is snapshotted daily by Render.
-- The image runs as UID and GID 10001. The cache directory must be the
-  service user's own, mode 0700, with files 0600.
-- With metadata missing or expired, hardware-attested enrolment is refused,
-  `/health/enrollment` answers 503, and sign-in, approvals and passkey
-  enrolment continue. `/health` stays 200 for Render's health check.
+| Setting | Value |
+| --- | --- |
+| `AWSIGN_GRADING` | `hardware` |
+| `AWSIGN_MDS_MANIFEST` | `/var/lib/awsign/mds-pin-v1.json`: the reviewed pin, replaced only atomically |
+| `AWSIGN_MDS_CACHE` | `/var/lib/awsign/mds`: the artifacts, directory 0700, files 0600, created by the loader |
 
-**Installing the pin, filling the cache, the expiry monitor and who receives
-its alert, and the renewal duty: this section is written by the metadata seat
-(aweb-expert-awsign-metadata).** Until it lands, the facts are in
-[deployment.md](deployment.md): the cache cannot be bootstrapped from FIDO's
-live URL once FIDO replaces the file, so a deployment needs a current reviewed
-pin or a copy of the exact cached artifacts. The pin on main expired on 1 Dec
-2026; a deployment in hardware mode on it refuses every attested key
-(`snapshot_expired`) and still enrols unattested passkeys.
+Without `AWSIGN_MDS_CACHE` the cache falls back to the home directory, which
+every deploy discards. The disk survives deploys and Render snapshots it daily.
+With metadata missing or expired, hardware-attested enrolment is refused,
+`/health/enrollment` answers 503, and sign-in, approvals and passkey enrolment
+continue; `/health` stays 200 for Render's health check.
+
+### A pin lives at most seven days, and installs only on its own day
+
+Each pin names the exact bytes of FIDO's blob and of GlobalSign's CRLs.
+GlobalSign reissues the intermediate CRL every day, valid for seven days.
+So:
+
+- a pin can be fetched from upstream only until the next reissue (around
+  05:40 UTC the next day). After that only a disk that already holds its
+  bytes can load it. Install a pin on the day its renewal landed on main;
+- a pin's `valid_until` is at most seven days ahead, so the service needs a
+  new pin at least every seven days;
+- the seven-day warning (`metadata_expiring`, and exit 2 from `--check`) is
+  on from the first day of every pin. It is not an alarm.
+
+### Read back: the disk is writable by the service user
+
+The image runs as UID and GID 10001. Whether Render mounts the disk root
+writable by a non-root user is unread. In the service's Render shell, after
+the first deploy:
+
+```sh
+id && ls -ldn /var/lib/awsign && touch /var/lib/awsign/.w && rm /var/lib/awsign/.w && echo writable
+```
+
+Expected: `uid=10001`, and `writable`. If the touch is refused, the remedy is a
+reviewed image change that creates `/var/lib/awsign` owned by `10001:10001`
+before `USER` in the Dockerfile, a new release, and this read-back again. If
+the root is still not writable, stop and report. Never run the service as
+root, and never switch to `passkey_only` to get past it: that is a policy
+change, not a fix.
+
+### Installing a pin, first and every time, without a restart
+
+The pin is `src/approval_service/data/mds-pin-v1.json` on approval-service
+`main`, at the merge commit that landed it. In the service's Render shell,
+fill the cache with the ordinary loader first, then put the pin in place
+with an atomic rename:
+
+```sh
+SHA=<merge commit on main that landed the pin>
+python - "$SHA" <<'PY'
+import sys, urllib.request
+url = ("https://raw.githubusercontent.com/awebai/approval-service/"
+       f"{sys.argv[1]}/src/approval_service/data/mds-pin-v1.json")
+with open("/var/lib/awsign/mds-pin-v1.json.new", "wb") as out:
+    out.write(urllib.request.urlopen(url, timeout=30).read())
+PY
+python -m approval_service.metadata_cache \
+  --manifest /var/lib/awsign/mds-pin-v1.json.new --cache-dir /var/lib/awsign/mds \
+  && mv /var/lib/awsign/mds-pin-v1.json.new /var/lib/awsign/mds-pin-v1.json
+```
+
+The loader prints the verified `sequence` and `valid_until`; on any failure it
+exits 1 and the running pin is left alone. The process reads
+`AWSIGN_MDS_MANIFEST` once a minute and installs a changed file only if it
+verifies: pins, signature, chain, CRLs, dates, and a sequence no lower than
+the one installed. Within two minutes, `https://<awsign-host>/health` shows the
+new `metadata.valid_until` and no `metadata.reload_error`, and
+`/health/enrollment` answers 200. A bad file keeps the old snapshot in use
+until that snapshot's own deadline, with `reload_error` set.
+
+The first deploy starts with an empty disk: `/health/enrollment` answers 503
+until this install has run. Run it as step 4 of the first deployment, with a
+pin landed that day.
+
+### Renewal and the alarm
+
+The approval-service maintainer lands each pin through the `metadata-pin`
+workflow's pull request (deployment.md). The operator installs it the same day.
+
+The alarm is a non-200 answer from `https://<awsign-host>/health/enrollment`,
+or a `metadata.reload_error` in `/health`, read at least hourly from outside
+Render. Render's own health check reads only `/health` and tells nobody.
+deployment.md's hourly `metadata_cache --check` cannot run as a Render cron
+job, because a cron job cannot mount the service's disk; the
+`/health/enrollment` probe covers the same deadlines, since the service
+re-checks its snapshot against its own clock.
+
+**What runs the probe and who receives the alarm is Juan's decision, and
+it is not made yet. The service is not called up until this line names
+both.**
 
 ## 7. Order of first deployment
 
