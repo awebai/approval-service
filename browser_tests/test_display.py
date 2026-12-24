@@ -89,3 +89,36 @@ def test_plain_strings_remain_text_not_markup(row):
     assert article.get_by_text(value, exact=True).count() == 1
     assert article.locator("img").count() == 0
     assert page.evaluate("window.injected === undefined")
+
+
+def test_owner_act_words_lead_and_technical_values_stay_folded(row):
+    from approval_service.definitions import render_display
+
+    _, _, page = row
+    case = next(
+        c
+        for c in json.loads(
+            (
+                Path(__file__).parents[1] / "vectors/owner-act-definitions-v1.json"
+            ).read_text()
+        )["cases"]
+        if c["id"] == "designate-human-reader"
+    )
+    item = {
+        "request": case["request"],
+        "digest": "0" * 64,
+        "display": definition("owner_act.sign")["display"],
+        "rendered": render_display(case["request"]),
+    }
+    page.evaluate(
+        "item => document.querySelector('#requests').replaceChildren(window.renderApprovalForTest(item))",
+        item,
+    )
+    article = page.locator("#requests article")
+    assert article.locator("h2").text_content() == case["display"]["heading"]
+    assert article.get_by_text(case["display"]["consequence"], exact=True).is_visible()
+    assert article.locator("code").text_content() == "9ce0 c026 4c91 4601"
+    signing = case["request"]["act"]["target"]["signing_sha256"]
+    assert not article.get_by_text(signing, exact=True).is_visible()
+    article.locator("summary").click()
+    assert article.get_by_text(signing, exact=True).is_visible()
