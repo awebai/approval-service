@@ -183,6 +183,22 @@ def test_signed_in_names_the_organization_and_keeps_the_id_one_click_away(page):
     assert text(page, "#identity code") == PERSON
 
 
+def test_a_refusal_that_is_not_a_sign_out_leaves_the_page_signed_in(page):
+    # This service has no database, so it answers the list with internal_error, as when its database fails.
+    call(
+        page,
+        "p.showSignedIn(args[0]); p.run(() => p.refresh());",
+        {"organisation": "customer.example", "person": PERSON},
+    )
+    page.locator("#failure").wait_for()
+    assert (
+        text(page, "#failure p")
+        == "awsign cannot check this right now. Try again in a minute."
+    )
+    assert text(page, "#status") == "Signed in to customer.example"
+    assert not page.locator("#login").is_visible()
+
+
 def test_enrolment_shows_one_step_at_a_time(page):
     call(page, "p.showRegister(args[0]);", "example.com")
     assert not page.locator("#login").is_visible()

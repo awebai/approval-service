@@ -244,8 +244,6 @@ function showConfirmed() {
 async function refresh() {
   const response = await fetch('/browser/pending', {credentials: 'same-origin'});
   const body = await response.json();
-  // The sign-in button is for a person who is not signed in, and only them.
-  login.hidden = response.ok;
   if (!response.ok) throw new Error(body.error?.code ?? 'sign_in_again');
   organisation = body.organisation;
   showSignedIn(body);
