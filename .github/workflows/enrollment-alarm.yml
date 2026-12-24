@@ -1,0 +1,25 @@
+name: Enrollment readiness alarm
+# Hourly, from outside the hosting provider: fail when the deployment's
+# /health/enrollment is not 200 or reports a metadata reload error. The
+# address is the repository variable AWSIGN_ENROLLMENT_URL; with it unset
+# (no deployment) the job is skipped. Never deploys, merges or changes pins.
+on:
+  schedule:
+    - cron: '41 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: enrollment-alarm
+  cancel-in-progress: false
+jobs:
+  probe:
+    if: ${{ vars.AWSIGN_ENROLLMENT_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Fail unless hardware enrollment is ready
+        env:
+          AWSIGN_ENROLLMENT_URL: ${{ vars.AWSIGN_ENROLLMENT_URL }}
+        run: scripts/enrollment_alarm.sh "$AWSIGN_ENROLLMENT_URL"
