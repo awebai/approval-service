@@ -55,19 +55,14 @@ def check_definition(request):
             if target["teams"] != sorted(target["teams"]):
                 raise ValueError("teams must be sorted")
             for team in target["teams"]:
-                domain, name = parse_team_id(team)
-                if build_team_id(domain, name) != team:
-                    raise ValueError("noncanonical team ID")
-                if domain != request["organisation"]:
-                    raise Refused("root_team_organisation_mismatch")
+                _team_of(team, request, "root_team_organisation_mismatch")
         if value["id"] == "owner_act.sign":
             # The words name the team "at" the organisation that gates the act.
-            team = request["act"]["target"]["team_id"]
-            domain, name = parse_team_id(team)
-            if build_team_id(domain, name) != team:
-                raise ValueError("noncanonical team ID")
-            if domain != request["organisation"]:
-                raise Refused("team_organisation_mismatch")
+            _team_of(
+                request["act"]["target"]["team_id"],
+                request,
+                "team_organisation_mismatch",
+            )
             facts = request["act"]["target"]["facts"]
             # owner-act.md: a set's installations are distinct and ascending.
             if "installation_ids" in facts:
@@ -79,6 +74,15 @@ def check_definition(request):
         raise
     except (ValueError, TypeError, KeyError, ValidationError) as exc:
         raise Refused("definition_invalid") from exc
+
+
+def _team_of(team, request, refusal):
+    """A canonical team ID of the request's organisation, else refused with refusal."""
+    domain, name = parse_team_id(team)
+    if build_team_id(domain, name) != team:
+        raise ValueError("noncanonical team ID")
+    if domain != request["organisation"]:
+        raise Refused(refusal)
 
 
 _PLACEHOLDER = re.compile(r"\{([a-z_]+)\}")
@@ -100,7 +104,7 @@ def _value(spec, request):
     if not isinstance(value, str):
         raise TypeError("display value must be a string")
     if part == "team_name":
-        value = value.split(":", 1)[0]
+        _domain, value = parse_team_id(value)
     elif part == "host":
         value = urlsplit(value).netloc
     elif part is not None:
