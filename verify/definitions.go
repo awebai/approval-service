@@ -114,6 +114,14 @@ func CheckDefinition(request map[string]any) error {
 		if domain != text(request, "organisation") {
 			return refuse("team_organisation_mismatch")
 		}
+		// owner-act.md: a set's installations are distinct and ascending.
+		if ids, ok := object(object(object(request, "act"), "target"), "facts")["installation_ids"].([]any); ok {
+			for i := 1; i < len(ids); i++ {
+				if ids[i].(string) < ids[i-1].(string) {
+					return refuse("definition_invalid")
+				}
+			}
+		}
 	}
 	return nil
 }

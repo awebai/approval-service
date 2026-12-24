@@ -68,6 +68,12 @@ def check_definition(request):
                 raise ValueError("noncanonical team ID")
             if domain != request["organisation"]:
                 raise Refused("team_organisation_mismatch")
+            facts = request["act"]["target"]["facts"]
+            # owner-act.md: a set's installations are distinct and ascending.
+            if "installation_ids" in facts:
+                ids = facts["installation_ids"]
+                if ids != sorted(ids):
+                    raise ValueError("installation_ids must be sorted")
         return value
     except Refused:
         raise
@@ -82,9 +88,17 @@ def _value(spec, request):
     value = request
     for part in spec["from"].split("."):
         value = value[part]
+    part = spec.get("part")
+    if part == "list":
+        if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+            raise TypeError("display list must hold strings")
+        return ", ".join(value)
+    if part == "number":
+        if type(value) is not int:
+            raise TypeError("display number must be an integer")
+        return str(value)
     if not isinstance(value, str):
         raise TypeError("display value must be a string")
-    part = spec.get("part")
     if part == "team_name":
         value = value.split(":", 1)[0]
     elif part == "host":
