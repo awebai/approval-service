@@ -85,7 +85,7 @@ def test_operator_warning_starts_seven_days_before_deadline(transport, tmp_path)
     )
 
 
-def test_warning_uses_earlier_revocation_deadline_and_not_only_blob_date():
+def test_revocation_deadline_binds_and_warns_three_days_ahead():
     from vendor import signed_metadata
 
     from approval_service.metadata import load_snapshot
@@ -94,12 +94,17 @@ def test_warning_uses_earlier_revocation_deadline_and_not_only_blob_date():
         **signed_metadata([Vendor().entry()], next_update=NOW + timedelta(days=14))
     )
     grading = EnrollmentGrading("hardware", snapshot)
+    # The CRL (nextUpdate NOW+7d) binds validity, but it is refreshed from its
+    # route: its warning starts three days ahead, the blob's seven days ahead.
     health = grading.status(now=NOW + timedelta(days=1))["metadata"]
     assert health["valid_until"] == (NOW + timedelta(days=7)).isoformat()
+    assert health["revocation_until"] == (NOW + timedelta(days=7)).isoformat()
     assert (
         health["next_update"] == (NOW + timedelta(days=14)).replace(hour=0).isoformat()
     )
-    assert health["warning"] == "metadata_expiring"
+    assert health["warning"] is None
+    late = grading.status(now=NOW + timedelta(days=4, hours=1))["metadata"]
+    assert late["warning"] == "metadata_expiring"
     assert grading.status(now=NOW + timedelta(days=8))["enrollment_ready"] is False
 
 

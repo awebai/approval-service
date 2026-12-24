@@ -61,6 +61,28 @@ def test_verified_manifest_reloads_after_startup_without_a_second_registration(
     assert len(transport[2]) == count
 
 
+def test_unchanged_manifest_refetches_crls_once_the_refresh_interval_passes(
+    transport, tmp_path
+):
+    from approval_service.grading import CRL_REFRESH_SECONDS
+
+    config = manifest(transport)
+    path = tmp_path / "pin.json"
+    path.write_text(json.dumps(config))
+    grading = EnrollmentGrading.load(
+        mode="hardware", cache_dir=tmp_path / "cache", manifest_path=path, now=NOW
+    )
+    count = len(transport[2])
+    # Within the interval an unchanged manifest causes no fetch at all.
+    assert grading.refresh(now=NOW) is False
+    assert len(transport[2]) == count
+    # Once it has passed, the same manifest is re-verified with a fresh CRL.
+    grading._refreshed_at -= CRL_REFRESH_SECONDS + 1
+    assert grading.refresh(now=NOW) is True
+    assert transport[2][count:] == ["/crl"]
+    assert grading._reload_error is None
+
+
 def test_bad_replacement_keeps_only_the_still_valid_old_snapshot(transport, tmp_path):
     vendor = Vendor()
     config = manifest(transport, entries=[vendor.entry()])

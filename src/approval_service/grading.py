@@ -6,6 +6,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import time
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -16,6 +17,10 @@ from .metadata import Snapshot, metadata_health
 from .metadata_cache import CacheRefused, fetch_and_pin
 from .registration import check_registration
 
+# CRLs come from their fixed routes, so a loaded manifest is re-verified with
+# freshly fetched CRLs this often (seconds) even when the file is unchanged.
+CRL_REFRESH_SECONDS = 3600
+
 
 @dataclass
 class EnrollmentGrading:
@@ -25,6 +30,7 @@ class EnrollmentGrading:
     _manifest_path: Path | None = None
     _manifest_digest: bytes | None = None
     _reload_error: str | None = None
+    _refreshed_at: float | None = None  # time.monotonic() of the last success
 
     def __post_init__(self):
         if self.mode not in ("hardware", "passkey_only"):
@@ -92,7 +98,11 @@ class EnrollmentGrading:
         try:
             raw = self._manifest_bytes(self._manifest_path)
             digest = hashlib.sha256(raw).digest()
-            if digest == self._manifest_digest:
+            if (
+                digest == self._manifest_digest
+                and self._refreshed_at is not None
+                and time.monotonic() - self._refreshed_at < CRL_REFRESH_SECONDS
+            ):
                 self._reload_error = None
                 return False
             manifest = json.loads(raw)
@@ -105,6 +115,7 @@ class EnrollmentGrading:
         self._snapshot = replacement
         self._manifest_digest = digest
         self._reload_error = None
+        self._refreshed_at = time.monotonic()
         return True
 
     def check(self, response, *, expected_challenge, origin, rp_id, now=None):
