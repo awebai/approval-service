@@ -194,6 +194,10 @@ async def test_locked_product_starts_and_reports_metadata_readiness(
             {"AWSIGN_DATABASE_URL_FILE": "/nonexistent"},
             b"Set AWSIGN_DATABASE_URL or AWSIGN_DATABASE_URL_FILE, not both",
         ),
+        (
+            {"AWSIGN_DATABASE_URL": None, "AWSIGN_DATABASE_URL_FILE": "/nonexistent"},
+            b"AWSIGN_DATABASE_URL_FILE cannot be read",
+        ),
     ],
 )
 async def test_serve_refuses_an_unset_address_or_conflicting_settings(change, message):
