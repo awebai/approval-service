@@ -9,7 +9,7 @@ trap 'rm -rf "$tools"' EXIT
 # Python 3.13 and the locked environment, with the browser group.
 uv python install 3.13
 uv sync --frozen --python 3.13 --group browser
-uv run --frozen --no-sync playwright install --with-deps chromium
+uv run --frozen --no-sync playwright install chromium
 
 # The CoreDNS release the repository's CI pins, for the registry's DNS zone.
 curl --fail --silent --show-error --location --output "$tools/coredns.tgz" \
