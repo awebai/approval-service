@@ -98,7 +98,7 @@ const WORDS = {
   signedIn: organisation => `Signed in to ${organisation}`,
   nothing: 'Nothing is waiting for your approval.',
   count: (at, of) => `${at} of ${of}`,
-  approved: (heading, organisation) => `Approved: ${heading.replace(/\?$/, '')}. ${organisation}`,
+  approved: heading => `Approved: ${heading.replace(/\?$/, '')}.`,
   canceled: 'Canceled. Nothing was changed.',
   enrol: organisation => `An approval key is a passkey or security key you use to approve changes in ${organisation}. Register one now; a second is a spare in case you lose the first.`,
   registered: 'Key registered. Register a second one if you have it. Then the person who sent you the link has to continue. Keep the link: you come back to it to confirm.',
@@ -168,7 +168,7 @@ function showSignedIn(body) {
   identity.querySelector('code').textContent = body.person; identity.hidden = false;
 }
 function showOutcome(item, act) {
-  outcome.textContent = act === 'approve' ? WORDS.approved((item.rendered?.heading ?? item.display.heading), item.request.organisation) : WORDS.canceled;
+  outcome.textContent = act === 'approve' ? WORDS.approved(item.rendered?.heading ?? item.display.heading) : WORDS.canceled;
   outcome.hidden = false;
 }
 // One request at a time, the first that waits; its buttons say the act and Cancel, after what it does.

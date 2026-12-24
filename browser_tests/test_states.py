@@ -124,11 +124,9 @@ def test_each_refusal_family_has_its_sentence(page, code, organisation, sentence
 def test_after_approving_the_page_says_what_was_approved(page):
     item = owner_item("designate-human-reader")
     call(page, "p.showOutcome(args[0], 'approve');", item)
+    # The act's question already names who and where; the line ends with it.
     assert text(page, "#outcome") == (
-        "Approved: "
-        + item["rendered"]["heading"].removesuffix("?")
-        + ". "
-        + item["request"]["organisation"]
+        "Approved: " + item["rendered"]["heading"].removesuffix("?") + "."
     )
 
 
