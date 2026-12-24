@@ -2483,6 +2483,65 @@
                     }
                   }
                 }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "team_id",
+                  "act",
+                  "aud",
+                  "signing_sha256",
+                  "facts"
+                ],
+                "properties": {
+                  "team_id": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9_-]{0,63}:[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$"
+                  },
+                  "act": {
+                    "type": "string",
+                    "const": "hook-binding.activate-set"
+                  },
+                  "aud": {
+                    "type": "string",
+                    "pattern": "^https://[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?(:[0-9]{1,5})?$"
+                  },
+                  "signing_sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "facts": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "installation_ids",
+                      "binding_count",
+                      "bindings_sha256"
+                    ],
+                    "properties": {
+                      "installation_ids": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 64,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                        }
+                      },
+                      "binding_count": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 256
+                      },
+                      "bindings_sha256": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                      }
+                    }
+                  }
+                }
               }
             ]
           },
@@ -2539,6 +2598,20 @@
           "fingerprint": {
             "label": "Check code",
             "from": "act.target.facts.credential_fingerprint"
+          },
+          "installations": {
+            "label": "Installations",
+            "from": "act.target.facts.installation_ids",
+            "part": "list"
+          },
+          "binding_count": {
+            "label": "Hook bindings",
+            "from": "act.target.facts.binding_count",
+            "part": "number"
+          },
+          "bindings_digest": {
+            "label": "Bindings digest",
+            "from": "act.target.facts.bindings_sha256"
           },
           "act": {
             "label": "Act",
@@ -2611,6 +2684,18 @@
               "member",
               "role",
               "credential_kind"
+            ]
+          },
+          "hook-binding.activate-set": {
+            "heading": "Activate these hook bindings in {team}?",
+            "consequence": "Every pending hook binding of the installations below starts in {team} at {organization}, all together or none. If any of them has changed since this was asked, none starts.",
+            "action": "Activate all",
+            "fields": [
+              "organization",
+              "team",
+              "installations",
+              "binding_count",
+              "bindings_digest"
             ]
           }
         },

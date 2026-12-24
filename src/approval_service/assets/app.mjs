@@ -73,7 +73,9 @@ function rendered(item) {
   show('Requester', item.request.requester, details);
   show('Enforcer', item.request.enforcer.audience, details);
   for (const field of r.technical_fields.filter(f => f !== 'organisation')) {
-    show(field, field.split('.').reduce((v, part) => v?.[part], item.request.act), details);
+    // An act family without the member (a set names no single app) shows no row.
+    const value = field.split('.').reduce((v, part) => v?.[part], item.request.act);
+    if (value !== undefined) show(field, value, details);
   }
   show('Exact act', item.request.act, details);
   show('Deadline', new Date(item.request.deadline * 1000).toISOString(), details);
