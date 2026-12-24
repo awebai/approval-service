@@ -38,4 +38,6 @@ packages = ["src/approval_service"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# The shared test helpers (receipts, vendor) import by name from every suite.
+pythonpath = ["tests"]
 asyncio_default_fixture_loop_scope = "function"

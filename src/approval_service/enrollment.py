@@ -19,7 +19,7 @@ from .answers import read_enrollment_request
 from .canonical import canonical, parse
 from .ceremonies import Ceremonies
 from .ceremonies import commitment as token_commitment
-from .definitions import check_definition, render_display
+from .definitions import render_display
 from .encoding import decode, encode
 from .registration import require_supported_entry
 from .seams import (
@@ -542,7 +542,6 @@ class Enrollments:
                 enrollment_locator=row["enrollment_locator"],
             )
             result["request"] = parse(bytes(request["request_bytes"]))
-            result["display"] = check_definition(result["request"])["display"]
             result["rendered"] = render_display(result["request"])
             result["digest"] = request["digest"]
             Ceremonies._bounds(int(time.time()), request=request)

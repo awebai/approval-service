@@ -73,10 +73,10 @@ words in place, with protocol's ruling, because no deployed key holder pins it y
 The key holder's pin moves in the same release as the hash. Its frozen requests were
 re-signed only where they derive from the hash; the one-time migration script, its
 record of old values and the test that checked them were removed once it had landed
-(they are in the history). Three WebAuthn credential keys in these corpora had been generated at random and never
-kept, so their signatures could not be remade. Each was replaced by a derived test key,
-`ec.derive_private_key(n, SECP256R1())`, identified here by the first six bytes of its
-old public x coordinate:
+(they are in the history). Three WebAuthn credential keys in these corpora had been
+generated at random and never kept, so their signatures could not be remade. Each
+was replaced by a derived test key, `ec.derive_private_key(n, SECP256R1())`,
+identified here by the first six bytes of its old public x coordinate:
 
 | Old key (x, first 6 bytes) | Now derived from n |
 |---|---|
@@ -112,8 +112,7 @@ Poll and cancel selection bodies carry the requester's original R, so the HTTP
 handler derives the signing descriptor from R even after erasure at decision;
 it must not re-store or log the supplied act. Material/confirm bodies carry the
 original signed intent. These are transport inputs, not positive public status.
-`append_service_answer_vectors.py` appends the answer cases deliberately and
-refuses to overwrite them. The JSON readers check duplicate members before
+The JSON readers check duplicate members before
 map decoding, preserve named refusal codes and preserve a server error's actual
 HTTP status. No service message text supplies authority.
 

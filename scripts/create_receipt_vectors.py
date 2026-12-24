@@ -7,7 +7,10 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / "tests"))
-from receipts import b64, canon, fixture, resign, signed_client
+from receipts import fixture, resign, signed_client
+
+from approval_service.canonical import canonical
+from approval_service.encoding import encode
 
 out = root / "vectors/receipts.json"
 append_review = "--append-review" in sys.argv
@@ -35,14 +38,17 @@ cases = (
 def add(name, w, accept, now=1100, required_grade="passkey_uv"):
     if any(case["id"] == name for case in cases):
         raise SystemExit("refuse to replace existing vector: " + name)
-    status = {**w["status"], "issuer_public_key": b64(w["status"]["issuer_public_key"])}
+    status = {
+        **w["status"],
+        "issuer_public_key": encode(w["status"]["issuer_public_key"]),
+    }
     cases.append(
         {
             "id": name,
             "receipt": w["receipt"],
             "request": w["request"],
             "trust": status,
-            "nonce_key": b64(w["secret"]),
+            "nonce_key": encode(w["secret"]),
             "now": now,
             "required_grade": required_grade,
             "presenter": w["request"]["requester"],
@@ -69,7 +75,7 @@ if not (
                 observed_at=1301 if expired else 1100,
             )
             if packaging == "dropped":
-                later["credentials"][0]["id"] = b64(b"another-key")
+                later["credentials"][0]["id"] = encode(b"another-key")
             if packaging != "superseded":
                 w["receipt"]["binding"] = resign(w, later)
             add(
@@ -79,13 +85,13 @@ if not (
                 now=1301 if expired else 1100,
             )
     w = fixture()
-    w["receipt"]["assertion"]["signature"] = b64(b"bad")
+    w["receipt"]["assertion"]["signature"] = encode(b"bad")
     add("changed-signature", w, False)
     w = fixture()
     b = w["receipt"]["binding"]["binding"]
     other = copy.deepcopy(b["credentials"][0])
     other.update(
-        id=b64(b"other"), grade="certified_hardware", snapshot="sha256:" + "d" * 64
+        id=encode(b"other"), grade="certified_hardware", snapshot="sha256:" + "d" * 64
     )
     b["credentials"].append(other)
     w["receipt"]["binding"] = resign(w, b)
@@ -100,18 +106,18 @@ if not (append_hostnames or append_patterns or append_cose or append_extra):
     import cbor2
 
     for name, mutate in [
-        ("cross-origin-true", lambda c: canon({**c, "crossOrigin": True})),
+        ("cross-origin-true", lambda c: canonical({**c, "crossOrigin": True})),
         (
             "client-duplicate-same",
-            lambda c: canon(c)[:-1] + b',"origin":"https://approval.example.test"}',
+            lambda c: canonical(c)[:-1] + b',"origin":"https://approval.example.test"}',
         ),
         (
             "client-duplicate-first-foreign",
-            lambda c: b'{"origin":"https://foreign.example.test",' + canon(c)[1:],
+            lambda c: b'{"origin":"https://foreign.example.test",' + canonical(c)[1:],
         ),
         (
             "client-padded-challenge",
-            lambda c: canon({**c, "challenge": c["challenge"] + "="}),
+            lambda c: canonical({**c, "challenge": c["challenge"] + "="}),
         ),
     ]:
         w = fixture()
@@ -121,13 +127,13 @@ if not (append_hostnames or append_patterns or append_cose or append_extra):
     b = w["receipt"]["binding"]["binding"]
     b["origin"] = "https://APPROVAL.example.test"
     w["receipt"]["binding"] = resign(w, b)
-    signed_client(w, canon)
+    signed_client(w, canonical)
     add("origin-uppercase-host", w, False)
     w = fixture()
     b = w["receipt"]["binding"]["binding"]
     other = copy.deepcopy(b["credentials"][0])
-    other["id"] = b64(b"other-off-curve")
-    other["key"] = b64(
+    other["id"] = encode(b"other-off-curve")
+    other["key"] = encode(
         cbor2.dumps({1: 2, 3: -7, -1: 1, -2: b"\x01" * 32, -3: b"\x02" * 32})
     )
     b["credentials"].append(other)
@@ -151,15 +157,15 @@ if append_hostnames:
         b["rp_id"] = rp
         b["origin"] = "https://" + rp
         w["receipt"]["binding"] = resign(w, b)
-        signed_client(w, canon)
+        signed_client(w, canonical)
         a = w["receipt"]["assertion"]
         from approval_service.encoding import decode
 
         auth = (
             hashlib.sha256(rp.encode()).digest() + decode(a["authenticator_data"])[32:]
         )
-        a["authenticator_data"] = b64(auth)
-        a["signature"] = b64(
+        a["authenticator_data"] = encode(auth)
+        a["signature"] = encode(
             w["private"].sign(
                 auth + hashlib.sha256(decode(a["client_data_json"])).digest(),
                 ec.ECDSA(hashes.SHA256()),
@@ -180,11 +186,11 @@ if append_patterns:
     r = w["request"]
     r["definition"]["sha256"] += "\n"
     r["nonce"]["value"] = ""
-    r["nonce"]["value"] = b64(
-        hmac.digest(w["secret"], NONCE_PREFIX + canon(r), "sha256")
+    r["nonce"]["value"] = encode(
+        hmac.digest(w["secret"], NONCE_PREFIX + canonical(r), "sha256")
     )
-    w["receipt"]["request_bytes"] = b64(canon(r))
-    signed_client(w, canon)
+    w["receipt"]["request_bytes"] = encode(canonical(r))
+    signed_client(w, canonical)
     add("definition-digest-trailing-newline", w, False)
 if append_cose:
     import hashlib
@@ -206,7 +212,7 @@ if append_cose:
         b = w["receipt"]["binding"]["binding"]
         key = cbor2.loads(decode(b["credentials"][0]["key"]))
         key[label] = value
-        b["credentials"][0]["key"] = b64(cbor2.dumps(key))
+        b["credentials"][0]["key"] = encode(cbor2.dumps(key))
         w["receipt"]["binding"] = resign(w, b)
         add(name, w, False)
     for name, tagged in [("cose-tagged-map", True), ("cose-map-over-limit", False)]:
@@ -217,7 +223,7 @@ if append_cose:
             key = cbor2.CBORTag(55799, key)
         else:
             key.update({100 + i: i for i in range(12)})
-        b["credentials"][0]["key"] = b64(cbor2.dumps(key))
+        b["credentials"][0]["key"] = encode(cbor2.dumps(key))
         w["receipt"]["binding"] = resign(w, b)
         add(name, w, False)
     for name, extension, accept in [
@@ -231,8 +237,8 @@ if append_cose:
         auth = bytearray(decode(a["authenticator_data"]))
         auth[32] |= 128
         raw = bytes(auth) + cbor2.dumps(extension)
-        a["authenticator_data"] = b64(raw)
-        a["signature"] = b64(
+        a["authenticator_data"] = encode(raw)
+        a["signature"] = encode(
             w["private"].sign(
                 raw + hashlib.sha256(decode(a["client_data_json"])).digest(),
                 ec.ECDSA(hashes.SHA256()),
@@ -257,8 +263,8 @@ if append_extra:
         auth = bytearray(decode(a["authenticator_data"]))
         auth[32] |= 128
         raw = bytes(auth) + cbor2.dumps(extension)
-        a["authenticator_data"] = b64(raw)
-        a["signature"] = b64(
+        a["authenticator_data"] = encode(raw)
+        a["signature"] = encode(
             w["private"].sign(
                 raw + hashlib.sha256(decode(a["client_data_json"])).digest(),
                 ec.ECDSA(hashes.SHA256()),

@@ -111,15 +111,25 @@ def _value(spec, request):
 
 
 def render_display(request):
-    """The words a person reads, filled only from the checked act.
+    """Check the request, then give the words a person reads, filled only from the checked act.
 
     Every template and label is inside the hashed bundled definition, so the
-    requester writes no text. A definition without display values has a fixed
-    display and is returned unchanged.
+    requester writes no text. Every definition gives the same shape. One without
+    display values (its words wait for a decision) has a fixed heading and
+    consequence, no action words (action is None), no facts, and its id as its
+    reference.
     """
-    display = check_definition(request)["display"]
+    value = check_definition(request)
+    display = value["display"]
     if "values" not in display:
-        return display
+        return {
+            "heading": display["heading"],
+            "consequence": display["consequence"],
+            "action": None,
+            "fields": [],
+            "reference": value["id"],
+            "technical_fields": display["technical_fields"],
+        }
     try:
         entry = display
         if "acts" in display:
