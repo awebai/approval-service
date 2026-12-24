@@ -25,12 +25,13 @@ def configured(level="passkey"):
     return Policy.from_section({"service": CASE["origin"], "require": {ACTION: level}})
 
 
-def gate(policy=None, **kwargs):
+def gate(policy=None, *, request=None):
+    """The gate for request's organisation and enforcer (by default the case's)."""
+    request = request or CASE["request"]
     return Gate(
         policy or configured(),
-        organisation=CASE["request"]["organisation"],
-        audience=CASE["request"]["enforcer"]["audience"],
-        **kwargs,
+        organisation=request["organisation"],
+        audience=request["enforcer"]["audience"],
     )
 
 
