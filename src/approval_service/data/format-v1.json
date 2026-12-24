@@ -2536,26 +2536,56 @@
         },
         "acts": {
           "hook-binding.activate": {
-            "heading": "Send {app_host} {hook} in {team}?",
-            "consequence": "{team} at {organization} will start sending {app_host} {hook}, from now on. You can stop it later.",
-            "action": "Start sending",
-            "fields": [
-              "organization",
-              "team",
-              "app_host",
-              "hook"
-            ]
+            "kinds": {
+              "registration": {
+                "heading": "Send {app_host} {hook} in {team}?",
+                "consequence": "{team} at {organization} will start sending {app_host} {hook}, from now on. You can stop it later.",
+                "action": "Start sending",
+                "fields": [
+                  "organization",
+                  "team",
+                  "app_host",
+                  "hook"
+                ]
+              },
+              "production": {
+                "heading": "Let {app_host} write {hook} in {team}?",
+                "consequence": "{app_host} will add {hook} to the records of {team} at {organization}, from now on. Nothing is sent to {app_host}. You can stop it later.",
+                "action": "Let it write",
+                "fields": [
+                  "organization",
+                  "team",
+                  "app_host",
+                  "hook"
+                ]
+              }
+            }
           },
           "hook-binding.revoke": {
-            "heading": "Stop sending {app_host} {hook} in {team}?",
-            "consequence": "{app_host} will no longer receive {hook} in {team} at {organization}. Parts of the app may stop working for this team until you turn it on again. Only you can turn it on again.",
-            "action": "Stop sending",
-            "fields": [
-              "organization",
-              "team",
-              "app_host",
-              "hook"
-            ]
+            "kinds": {
+              "registration": {
+                "heading": "Stop sending {app_host} {hook} in {team}?",
+                "consequence": "{app_host} will no longer receive {hook} in {team} at {organization}. Parts of the app may stop working for this team. It stays off until it is approved again.",
+                "action": "Stop sending",
+                "fields": [
+                  "organization",
+                  "team",
+                  "app_host",
+                  "hook"
+                ]
+              },
+              "production": {
+                "heading": "Stop {app_host} writing {hook} in {team}?",
+                "consequence": "{app_host} will no longer be able to add {hook} to the records of {team} at {organization}. What it tries to record is refused, and parts of the app may stop working for this team. It stays off until it is approved again.",
+                "action": "Stop it writing",
+                "fields": [
+                  "organization",
+                  "team",
+                  "app_host",
+                  "hook"
+                ]
+              }
+            }
           },
           "human-role.designate": {
             "heading": "Make {member} {role} at {app_host} for {team}?",
@@ -2582,81 +2612,6 @@
           "target.origin",
           "target.aud",
           "target.signing_sha256",
-          "expected_revision"
-        ]
-      }
-    },
-    "apps_govern.assign": {
-      "id": "apps_govern.assign",
-      "version": 1,
-      "purpose": "act_approval",
-      "act_schema": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "operation",
-          "target",
-          "expected_revision"
-        ],
-        "properties": {
-          "operation": {
-            "type": "string",
-            "const": "apps_govern.assign"
-          },
-          "target": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "organisation",
-              "holder_did_aw",
-              "holder_address"
-            ],
-            "properties": {
-              "organisation": {
-                "type": "string",
-                "pattern": "^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$"
-              },
-              "holder_did_aw": {
-                "type": "string",
-                "pattern": "^did:aw:[1-9A-HJ-NP-Za-km-z]{20,32}$"
-              },
-              "holder_address": {
-                "type": "string",
-                "pattern": "^[ -~]{1,256}$"
-              }
-            }
-          },
-          "expected_revision": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
-          }
-        }
-      },
-      "display": {
-        "values": {
-          "organization": {
-            "label": "Organization",
-            "from": "act.target.organisation"
-          },
-          "holder": {
-            "label": "New holder",
-            "from": "act.target.holder_address"
-          }
-        },
-        "heading": "Let {holder} decide which apps {organization} uses?",
-        "consequence": "{holder} will approve what apps may do in every team of {organization}, instead of you. Only {holder} can hand this on again.",
-        "action": "Hand it to {holder}",
-        "fields": [
-          "organization",
-          "holder"
-        ],
-        "reference": "organisation.apps_govern.assign",
-        "technical_fields": [
-          "organisation",
-          "target.organisation",
-          "target.holder_did_aw",
-          "target.holder_address",
           "expected_revision"
         ]
       }

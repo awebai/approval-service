@@ -1,4 +1,4 @@
-"""Held owner-act and apps.govern definitions: schema, display and gate."""
+"""Held owner-act definitions: schema, display and gate."""
 
 import base64
 import copy
@@ -82,6 +82,13 @@ def test_every_owner_act_in_the_schema_has_its_own_words_and_no_other():
         for branch in owner["act_schema"]["properties"]["target"]["oneOf"]
     }
     assert set(owner["display"]["acts"]) == acts
+    for name in ("hook-binding.activate", "hook-binding.revoke"):
+        kinds = next(
+            b
+            for b in owner["act_schema"]["properties"]["target"]["oneOf"]
+            if b["properties"]["act"]["const"] == name
+        )["properties"]["facts"]["properties"]["kind"]["enum"]
+        assert set(owner["display"]["acts"][name]["kinds"]) == set(kinds)
     hooks = next(
         b
         for b in owner["act_schema"]["properties"]["target"]["oneOf"]
@@ -106,7 +113,7 @@ def test_fixed_displays_are_unchanged():
 
 ACTIONS = {
     "owner_act.sign": "team.owner_act.sign",
-    "apps_govern.assign": "organisation.apps_govern.assign",
+    "human.add": "organisation.human.add",
 }
 
 
@@ -121,13 +128,8 @@ def gate_for(request, level):
     )
 
 
-@pytest.mark.parametrize(
-    "case",
-    [ACCEPTED[0], next(c for c in ACCEPTED if c["id"] == "apps-govern-assign")],
-    ids=lambda c: c["id"],
-)
-def test_the_gate_proceeds_unconfigured_and_asks_a_person_when_configured(case):
-    request = case["request"]
+def test_the_gate_proceeds_unconfigured_and_asks_a_person_when_configured():
+    request = ACCEPTED[0]["request"]
     action = ACTIONS[request["definition"]["id"]]
     assert gate_for(request, None).evaluate(action, request=request) is None
     status, packet = gate_for(request, "passkey").evaluate(action, request=request)
@@ -137,7 +139,9 @@ def test_the_gate_proceeds_unconfigured_and_asks_a_person_when_configured(case):
 
 def test_the_gate_refuses_one_action_for_another_act():
     owner = ACCEPTED[0]["request"]
-    assign = next(c for c in ACCEPTED if c["id"] == "apps-govern-assign")["request"]
+    human = json.loads(
+        (Path(__file__).parents[1] / "vectors/enforcer-requester-v1.json").read_text()
+    )["cases"][0]["request"]
     policy = Policy.from_section(
         {
             "service": "https://awsign.example",
@@ -145,8 +149,8 @@ def test_the_gate_refuses_one_action_for_another_act():
         }
     )
     for request, action in (
-        (owner, "organisation.apps_govern.assign"),
-        (assign, "team.owner_act.sign"),
+        (owner, "organisation.human.add"),
+        (human, "team.owner_act.sign"),
     ):
         gate = Gate(
             policy,
@@ -155,3 +159,13 @@ def test_the_gate_refuses_one_action_for_another_act():
         )
         with pytest.raises(Refused, match="approval_act_mismatch"):
             gate.evaluate(action, request=request)
+
+
+def test_a_production_reads_as_the_app_writing_not_the_team_sending():
+    r = copy.deepcopy(
+        next(c for c in ACCEPTED if c["id"] == "revoke-registration")["request"]
+    )
+    r["act"]["target"]["facts"]["kind"] = "production"
+    rendered = render_display(r)
+    assert rendered["heading"].startswith("Stop logs.example.com writing ")
+    assert rendered["action"] == "Stop it writing"

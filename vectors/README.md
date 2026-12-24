@@ -198,11 +198,9 @@ points, and the challenge/confirmation-byte refusal codes. An activation body's
 schema error is `activation_invalid`; a malformed certificate inside an otherwise
 valid intent is `enrollment_invalid`. No caller may rely on a panic as refusal.
 
-`owner-act-definitions-v1.json` pins approval requests for the two governance
-definitions: `owner_act.sign` (configuration action `team.owner_act.sign`, the
-hosted key holder signing one `aweb.owner-act/1` for an organisation's owner)
-and `apps_govern.assign` (action `organisation.apps_govern.assign`, moving the
-person who may ask for owner acts). Each owner-act case is built from an aweb
+`owner-act-definitions-v1.json` pins approval requests for `owner_act.sign`
+(configuration action `team.owner_act.sign`: the hosted key holder signing one
+`aweb.owner-act/1` for an organisation's owner). Each case is built from an aweb
 `docs/vectors/owner-act-v1.json` case at 63c8ea96 and carries its exact signing
 bytes: `signing_sha256` is their SHA-256 and the facts are the subject's, so
 the approval's challenge commits to that one owner act. The cases pin the
