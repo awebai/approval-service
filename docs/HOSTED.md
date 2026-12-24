@@ -274,7 +274,7 @@ Each of these must hold before the service is called up.
 - `https://<awsign-host>/` serves the approval page, with
   `Content-Security-Policy` and `Cache-Control: no-store` headers.
 - **The service user owns the disk.** `/health/enrollment` answering 200 with
-  `metadata.sequence` equal to the image's packaged pin proves the process,
+  `metadata.sequence` equal to the packaged pin's `minimum_sequence` proves the process,
   as UID 10001, wrote the disk (section 6). A 503 with a logged
   `metadata load failed (PermissionError)` means it could not: stop and
   report. Never run the service as root, and never switch to `passkey_only`
