@@ -14,7 +14,9 @@ import hashlib
 import json
 from pathlib import Path
 
+import cbor2
 import pytest
+from cryptography.hazmat.primitives.asymmetric import ec
 
 ROOT = Path(__file__).parents[1] / "vectors"
 RECORD = json.loads((ROOT / "migrations/enrollment-confirm-v1.json").read_text())
@@ -130,3 +132,41 @@ def test_no_case_was_dropped_or_added():
         "issuer-service-enrollment": 54,
         "enforcer-requester": 13,
     }
+
+
+def cose_x(text):
+    return cbor2.loads(base64.urlsafe_b64decode(text + "=" * (-len(text) % 4)))[-2]
+
+
+def derived_cose(n):
+    numbers = ec.derive_private_key(n, ec.SECP256R1()).public_key().public_numbers()
+    cose = {
+        1: 2,
+        3: -7,
+        -1: 1,
+        -2: numbers.x.to_bytes(32, "big"),
+        -3: numbers.y.to_bytes(32, "big"),
+    }
+    return base64.urlsafe_b64encode(cbor2.dumps(cose)).rstrip(b"=").decode()
+
+
+def test_every_replaced_credential_key_is_a_lost_key_now_its_derived_key():
+    readme = (ROOT / "README.md").read_text()
+    assert RECORD["lost_keys"], "the record names the lost keys"
+    replaced = 0
+    for name, entry in RECORD["files"].items():
+        new = json.loads((ROOT / name).read_text())
+        for change in entry["changes"]:
+            if change["path"][-1] != "key":
+                continue
+            assert change["path"][-3] == "credentials", (name, change["path"])
+            current = new
+            for step in change["path"]:
+                current = current[step]
+            prefix = cose_x(change["old"])[:6].hex()
+            assert prefix in RECORD["lost_keys"], (name, change["path"])
+            n = RECORD["lost_keys"][prefix]
+            assert current == derived_cose(n), (name, change["path"])
+            assert f"| `{prefix}` | {n} |" in readme
+            replaced += 1
+    assert replaced == 146
