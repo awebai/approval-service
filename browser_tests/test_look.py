@@ -174,6 +174,7 @@ def views(origin, page):
         [
             {**owner_item("designate-human-reader"), "asked_by": ASKED},
             owner_item("activate-registration"),
+            owner_item("activate-set-two-installations"),
         ],
     )
     page.locator("#requests summary").click()

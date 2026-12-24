@@ -188,3 +188,39 @@ def test_a_production_reads_as_the_app_writing_not_the_team_sending():
     rendered = render_display(r)
     assert rendered["heading"].startswith("Stop logs.example.com writing ")
     assert rendered["action"] == "Stop it writing"
+
+
+@pytest.mark.parametrize(
+    "case", [c for c in ACCEPTED if "owner_act_set_case" in c], ids=lambda c: c["id"]
+)
+def test_set_cases_commit_to_the_real_set_owner_act(case):
+    raw = base64.urlsafe_b64decode(case["owner_act_signing_bytes_b64url"] + "==")
+    assert raw.startswith(b"aweb.owner-act/1\n")
+    act = parse(raw[len(b"aweb.owner-act/1\n") :])
+    target = case["request"]["act"]["target"]
+    assert act["act"] == "hook-binding.activate-set"
+    assert target["signing_sha256"] == hashlib.sha256(raw).hexdigest()
+    assert (target["team_id"], target["act"], target["aud"]) == (
+        act["team_id"],
+        act["act"],
+        act["aud"],
+    )
+    # One approval for many apps' bindings: the set names no single app.
+    assert "app_id" not in target and "origin" not in target
+    assert target["facts"] == act["subject"]
+
+
+def test_a_set_reads_its_count_and_installations_from_the_checked_act():
+    case = next(c for c in ACCEPTED if c["id"] == "activate-set-two-installations")
+    rendered = render_display(case["request"])
+    facts = case["request"]["act"]["target"]["facts"]
+    assert rendered["fields"][2:] == [
+        {"label": "Installations", "value": ", ".join(facts["installation_ids"])},
+        {"label": "Hook bindings", "value": str(facts["binding_count"])},
+        {"label": "Bindings digest", "value": facts["bindings_sha256"]},
+    ]
+    for wrong in (True, "3"):
+        r = copy.deepcopy(case["request"])
+        r["act"]["target"]["facts"]["binding_count"] = wrong
+        with pytest.raises(Refused, match="definition_invalid"):
+            render_display(r)
