@@ -92,25 +92,34 @@ async def dns_zone(directory, controllers):
 
 
 @asynccontextmanager
-async def registry_stack(directory, controllers):
+async def registry_stack(
+    directory, controllers, *, bind="127.0.0.1", dsn=None, redis_url=None
+):
+    """A real AWID registry with its CoreDNS zone; each controller's namespace registered.
+
+    bind, dsn and redis_url default to the test environment's; the smoke passes
+    its own containers and an address its awsign container can reach.
+    """
     assert not os.environ.get("AWID_SKIP_DNS_VERIFY")
     assert not os.environ.get("AWID_SERVICE_TOKEN")
     config = build_database_config(
-        connection_string=os.environ["APPROVAL_TEST_DATABASE_URL"],
+        connection_string=dsn or os.environ["APPROVAL_TEST_DATABASE_URL"],
         min_connections=1,
         max_connections=5,
     )
     pool = await AsyncDatabaseManager.create_shared_pool(config)
     schema = "approval_http_registry_" + uuid4().hex
     infra = AwidDatabaseInfra(schema=schema)
-    redis = Redis.from_url(os.environ["APPROVAL_TEST_REDIS_URL"], decode_responses=True)
+    redis = Redis.from_url(
+        redis_url or os.environ["APPROVAL_TEST_REDIS_URL"], decode_responses=True
+    )
     try:
         await redis.ping()
         await infra.initialize(shared_pool=pool)
         app = create_app(db_infra=infra, redis=redis)
         async with (
             dns_zone(directory / "dns", controllers),
-            listener(app, registry_public_origin=True) as (origin, _server),
+            listener(app, registry_public_origin=True, bind=bind) as (origin, _server),
         ):
             registry = RegistryClient(registry_url=origin)
             assert registry._domain_verifier is None
@@ -127,8 +136,11 @@ async def registry_stack(directory, controllers):
         await pool.close()
 
 
-def tls_config(app, directory):
-    """Actual HTTPS for secure session cookies; the browser journey pins its RP."""
+def tls_files(directory):
+    """A private root and a localhost leaf it signs, written as PEM files.
+
+    Returns the certificate and key paths, the root as PEM, and the leaf.
+    """
     from vendor import Vendor, certificate
 
     now = datetime.now(UTC)
@@ -153,9 +165,18 @@ def tls_config(app, directory):
         )
     )
     keyfile.chmod(0o600)
-    context = ssl.create_default_context(
-        cadata=vendor.root.public_bytes(serialization.Encoding.PEM).decode()
+    return (
+        certfile,
+        keyfile,
+        vendor.root.public_bytes(serialization.Encoding.PEM).decode(),
+        leaf,
     )
+
+
+def tls_config(app, directory):
+    """Actual HTTPS for secure session cookies; the browser journey pins its RP."""
+    certfile, keyfile, root, _leaf = tls_files(directory)
+    context = ssl.create_default_context(cadata=root)
     return uvicorn.Config(
         app,
         log_level="warning",
