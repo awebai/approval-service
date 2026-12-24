@@ -120,6 +120,7 @@ const REFUSALS = {
   not_enrolled: () => 'This key is not set up here. Use the key you enrolled. If you have never enrolled one, you need an enrollment link first.',
   not_active: () => 'Your key is registered but not active yet. The person who sent you the enrollment link has to activate it.',
   signed_out: () => 'You were signed out. Sign in again.',
+  too_long: () => 'This took too long. Open your enrollment link again.',
   gone: () => 'This request is no longer waiting. It expired or was already answered.',
   backup: organisation => organisation ? `This key can no longer be used for ${organisation}: it can be copied to other devices, and ${organisation} only accepts keys that cannot. Use your other key, or ask for a new enrollment link.`
     : 'This key can no longer be used here: it can be copied to other devices, and only keys that cannot are accepted. Use your other key, or ask for a new enrollment link.',
@@ -157,7 +158,9 @@ const signIn = status.textContent;
 
 // What the page shows. Each takes the data it shows and nothing else, so every state can be drawn alone.
 function showFailure(code, where) {
-  const sentence = document.createElement('p'); sentence.textContent = REFUSALS[family(code)](where);
+  // On an enrolment page nobody is signed in: an ended window means opening the link again.
+  const name = family(code) === 'signed_out' && !enrolment.hidden ? 'too_long' : family(code);
+  const sentence = document.createElement('p'); sentence.textContent = REFUSALS[name](where);
   const details = document.createElement('details');
   const summary = document.createElement('summary'); summary.textContent = WORDS.technical;
   const value = document.createElement('code'); value.textContent = code;

@@ -250,3 +250,16 @@ def test_an_ended_session_leaves_the_sign_in_page_with_its_refusal(page):
         page.keyboard.press("Tab")
         walked.append(page.evaluate("document.activeElement.textContent"))
     assert walked[:2] == ["Technical details", "Sign in with an approval key"]
+
+
+def test_an_ended_window_on_the_enrolment_page_asks_to_open_the_link_again(page):
+    call(
+        page,
+        "p.showEnrolment('register', args[0]); p.showFailure('challenge_expired', args[0]);",
+        "example.com",
+    )
+    assert (
+        text(page, "#failure p")
+        == "This took too long. Open your enrollment link again."
+    )
+    assert not page.locator("#login").is_visible()
