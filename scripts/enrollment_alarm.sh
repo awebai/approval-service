@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # Alarm on real hardware-enrollment failure of a running awsign service.
-# Usage: enrollment_alarm.sh <https URL of /health/enrollment>
-# Exit 0: the service answered 200 and reports no metadata reload error.
-# Exit 1: anything else (no answer, non-200 such as 503, or reload_error).
+# Usage: enrollment_alarm.sh <URL of /health/enrollment>
+# (https for a deployment; http is accepted on purpose for a local check.)
+# Exit 0: the service answered 200, reports no metadata reload error, and its
+#   loaded metadata has at least 72 hours left.
+# Exit 1: anything else (no answer, non-200 such as 503, reload_error, or
+#   under 72 hours left: a landed renewal that was never installed).
 # The seven-day expiry warning is not an alarm: the intermediate CRL is valid
 # for seven days, so every fresh pin starts inside it (docs/deployment.md).
 set -uo pipefail
@@ -23,4 +26,9 @@ if [ -n "$reload_error" ]; then
   printf 'metadata reload failed (%s) at %s; the previous pin serves until its own deadline\n' "$reload_error" "$url" >&2
   exit 1
 fi
-printf 'enrollment ready: %s\n' "$(jq -c '.metadata | {sequence, valid_until, warning}' "$body")"
+remaining=$(jq -r '.metadata.seconds_remaining // empty' "$body")
+if [ -n "$remaining" ] && [ "$remaining" -lt 259200 ]; then
+  printf 'metadata at %s expires in %s seconds (under 72 hours): install the reviewed renewal\n' "$url" "$remaining" >&2
+  exit 1
+fi
+printf 'enrollment ready: %s\n' "$(jq -c '.metadata | {sequence, valid_until, seconds_remaining, warning}' "$body")"
