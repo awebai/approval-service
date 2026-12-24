@@ -1,5 +1,6 @@
 // All assets and display definitions are local. No external scripts or links.
 const status = document.querySelector('#status');
+const login = document.querySelector('#login');
 const list = document.querySelector('#requests');
 let csrf;
 let enrollment;
@@ -51,6 +52,8 @@ function display(item) {
 async function refresh() {
   const response = await fetch('/browser/pending', {credentials: 'same-origin'});
   const body = await response.json();
+  // The sign-in button is for a person who is not signed in, and only them.
+  login.hidden = response.ok;
   if (!response.ok) throw new Error(body.error?.code ?? 'Sign in again');
   list.replaceChildren(); status.textContent = `Signed in as ${body.person}`;
   for (const item of body.requests) {
@@ -75,7 +78,7 @@ async function refresh() {
 async function run(action) {
   try { await action(); } catch (error) { status.textContent = error.message; }
 }
-document.querySelector('#login').onclick = () => run(async () => {
+login.onclick = () => run(async () => {
   const options = await post('/browser/login/options', {});
   const credential = await get(options);
   const body = await post('/browser/login/finish', {id: options.id, assertion: assertion(credential), user_handle: encoded(credential.response.userHandle)});
