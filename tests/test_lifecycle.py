@@ -14,14 +14,11 @@ from approval_service.encoding import decode
 from approval_service.seams import check_activation
 from approval_service.verify import Refused, Trust
 
-CASES = (
-    json.loads(
-        (Path(__file__).parents[1] / "vectors/enrollment-lifecycle-v1.json").read_text()
-    )["cases"]
-    + json.loads(
-        (Path(__file__).parents[1] / "vectors/later-lifecycle-v1.json").read_text()
-    )["cases"]
-)
+CASES = json.loads(
+    (Path(__file__).parents[1] / "vectors/enrollment-lifecycle-v1.json").read_text()
+)["cases"] + json.loads(
+    (Path(__file__).parents[1] / "vectors/later-lifecycle-v1.json").read_text()
+)["cases"]
 
 
 def trust(value):

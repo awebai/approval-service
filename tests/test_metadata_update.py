@@ -38,9 +38,7 @@ def test_rate_limit_stops_the_pin_cli_without_retry(
     cache = tmp_path / "cache"
     transport[1]["/1/blob"] = (429, headers)
     monkeypatch.setattr(
-        sys,
-        "argv",
-        ["metadata_update", "--manifest", str(pin), "--cache-dir", str(cache)],
+        sys, "argv", ["metadata_update", "--manifest", str(pin), "--cache-dir", str(cache)]
     )
 
     with pytest.raises(SystemExit) as failure:

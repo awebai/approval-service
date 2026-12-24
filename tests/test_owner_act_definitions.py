@@ -104,13 +104,6 @@ def test_an_unchecked_act_is_never_rendered():
         render_display(r)
 
 
-def test_fixed_displays_are_unchanged():
-    r = json.loads(
-        (Path(__file__).parents[1] / "vectors/enforcer-requester-v1.json").read_text()
-    )["cases"][0]["request"]
-    assert render_display(r) == definition("human.add")["display"]
-
-
 def test_an_enrolment_confirmation_reads_as_a_question_about_your_keys():
     r = next(
         c

@@ -16,9 +16,7 @@ def assessments():
     now = datetime.now(UTC)
     vendor = Vendor(now=now)
     first = load_snapshot(
-        **signed_metadata(
-            [vendor.entry()], next_update=now + timedelta(days=7), now=now
-        )
+        **signed_metadata([vendor.entry()], next_update=now + timedelta(days=7), now=now)
     )
     second = load_snapshot(
         **signed_metadata(
