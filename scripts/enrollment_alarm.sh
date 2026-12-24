@@ -9,7 +9,10 @@
 # The seven-day expiry warning is not an alarm: the intermediate CRL is valid
 # for seven days, so every fresh pin starts inside it (docs/deployment.md).
 set -uo pipefail
-. "$(dirname "$0")/alarm_window.sh"
+. "$(dirname "$0")/alarm_window.sh" 2>/dev/null || {
+  printf 'alarm_window.sh not found beside %s: run it from a checkout, or copy both files\n' "$0" >&2
+  exit 1
+}
 url=${1:?usage: enrollment_alarm.sh <URL of /health/enrollment>}
 body=$(mktemp)
 trap 'rm -f "$body"' EXIT
@@ -29,7 +32,7 @@ if [ -n "$reload_error" ]; then
 fi
 remaining=$(jq -r '.metadata.seconds_remaining // empty' "$body")
 if [ -n "$remaining" ] && [ "$remaining" -lt "$ALARM_WINDOW_SECONDS" ]; then
-  printf 'metadata at %s expires in %s seconds (under %s): install the reviewed renewal\n' "$url" "$remaining" "$ALARM_WINDOW_SECONDS" >&2
+  printf 'metadata at %s expires in %s seconds (under %s seconds): install the reviewed renewal\n' "$url" "$remaining" "$ALARM_WINDOW_SECONDS" >&2
   exit 1
 fi
 printf 'enrollment ready: %s\n' "$(jq -c '.metadata | {sequence, valid_until, seconds_remaining, warning}' "$body")"

@@ -82,7 +82,8 @@ metadata health. A deployment whose cache the monitor cannot reach (a hosted
 disk) alerts instead on `/health/enrollment`: non-200, a
 `metadata.reload_error` in its body, or `seconds_remaining` inside the alarm
 window (a landed renewal that was never installed). `scripts/enrollment_alarm.sh URL`
-applies that rule, and the operator's monitor runs it and names who receives
+applies that rule (run it from a checkout, or copy it with
+`scripts/alarm_window.sh` beside it), and the operator's monitor runs it and names who receives
 its alert. `.github/workflows/enrollment-alarm.yml` runs it hourly against the
 repository variable `AWSIGN_ENROLLMENT_URL` (skipped while unset) as a fallback
 only: GitHub sends a failed scheduled run's notice to the user who last changed

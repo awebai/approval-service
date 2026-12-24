@@ -231,7 +231,8 @@ reissues the intermediate CRL every day, valid for seven days. So an image
 starts cleanly only if it is deployed before the next reissue (around 05:40
 UTC) after its pin was made. After that, only a disk that already holds those
 bytes can load it. The pin's `valid_until` is at most seven days ahead, so
-the alarm fires within days of each pin, and the seven-day warning is on
+the alarm fires from day four (seven days less the window in
+`scripts/alarm_window.sh`), and the seven-day warning is on
 from the first day. The first deployment then needs a pin landed, released
 and deployed on the same day, and each renewal after it does too. Once PR 19
 is deployed, this section no longer applies and is removed.
