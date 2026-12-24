@@ -65,8 +65,10 @@ the blob's `next_update`, signer/root certificate expiry or required CRL expiry.
 `EnrollmentGrading.status()` reports the deadline, seconds remaining, warning
 and whether enrollment is ready. The service health composition must expose
 these facts to its deployment monitor. Independently, run this command at least
-hourly under the operator's existing monitor/scheduler and alert on any nonzero
-exit (2 means verified but expiring; 1 means installation/check failed):
+hourly under the operator's existing monitor/scheduler and alert on exit 1
+(installation or check failed). Exit 2 means verified but expiring: report it,
+do not alert on it. The intermediate CRL is reissued daily with seven-day
+validity, so every fresh pin starts inside the warning:
 
 ```sh
 uv run python -m approval_service.metadata_cache --check \
@@ -75,7 +77,16 @@ uv run python -m approval_service.metadata_cache --check \
 ```
 
 The command re-verifies cached inputs against the host clock and emits only
-metadata health. This monitor sends the operator's alert; the approval service
+metadata health. A deployment whose cache the monitor cannot reach (a hosted
+disk) alerts instead on `/health/enrollment`: non-200, a
+`metadata.reload_error` in its body, or under 72 hours of `seconds_remaining`
+(a landed renewal that was never installed). `scripts/enrollment_alarm.sh URL`
+applies that rule, and the operator's monitor runs it and names who receives
+its alert. `.github/workflows/enrollment-alarm.yml` runs it hourly against the
+repository variable `AWSIGN_ENROLLMENT_URL` (skipped while unset) as a fallback
+only: GitHub sends a failed scheduled run's notice to the user who last changed
+its cron line, and disables scheduled workflows in a public repository after 60
+days without repository activity. This monitor sends the operator's alert; the approval service
 still sends nothing to people. Do not put a mail address or notice sender into
 the service. The monitor reports the earliest blob or validation-input deadline.
 The maintainer's reviewed renewal and the operator's monitored refresh continue
