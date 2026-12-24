@@ -7,46 +7,7 @@ drawn alone, from data shaped as the service returns it.
 import json
 
 import pytest
-from playwright.sync_api import sync_playwright
-from test_look import (  # noqa: F401  (origin is a fixture)
-    ASKED,
-    PERSON,
-    confirmation_item,
-    expose,
-    fixed_item,
-    origin,
-    owner_item,
-)
-
-
-@pytest.fixture(scope="module")
-def browser():
-    with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(headless=True)
-        try:
-            yield browser
-        finally:
-            browser.close()
-
-
-@pytest.fixture
-def page(origin, browser):  # noqa: F811
-    context = browser.new_context(
-        viewport={"width": 390, "height": 900}, bypass_csp=True
-    )
-    page = context.new_page()
-    page.goto(origin + "/")
-    expose(page)
-    try:
-        yield page
-    finally:
-        context.close()
-
-
-def call(page, script, *args):
-    return page.evaluate(
-        f"(args) => {{ const p = window.awsign; {script} }}", list(args)
-    )
+from drawing import ASKED, OWNER_ACTS, PERSON, REQUESTS, call, expose, item
 
 
 def text(page, selector):
@@ -125,24 +86,28 @@ def test_each_refusal_family_has_its_sentence(page, code, organisation, sentence
 
 
 def test_after_approving_the_page_says_what_was_approved(page):
-    item = owner_item("designate-human-reader")
-    call(page, "p.showOutcome(args[0], 'approve');", item)
+    shown = item(OWNER_ACTS, "designate-human-reader")
+    call(page, "p.showOutcome(args[0], 'approve');", shown)
     # The act's question already names who and where; the line ends with it.
     assert text(page, "#outcome") == (
-        "Approved: " + item["rendered"]["heading"].removesuffix("?") + "."
+        "Approved: " + shown["rendered"]["heading"].removesuffix("?") + "."
     )
 
 
 def test_after_canceling_the_page_says_nothing_was_changed(page):
-    call(page, "p.showOutcome(args[0], 'deny');", fixed_item())
+    call(
+        page,
+        "p.showOutcome(args[0], 'deny');",
+        item(REQUESTS, "presentation-exact-caller"),
+    )
     assert text(page, "#outcome") == "Canceled. Nothing was changed."
 
 
 def test_one_request_at_a_time_with_a_count(page):
     waiting = [
-        owner_item("designate-human-reader"),
-        owner_item("activate-registration"),
-        owner_item("revoke-registration"),
+        item(OWNER_ACTS, "designate-human-reader"),
+        item(OWNER_ACTS, "activate-registration"),
+        item(OWNER_ACTS, "revoke-registration"),
     ]
     call(page, "p.showRequests({requests: args[0]}, () => {});", waiting)
     assert page.locator("#requests article").count() == 1
@@ -153,16 +118,16 @@ def test_one_request_at_a_time_with_a_count(page):
 
 
 def test_a_request_answers_through_its_own_buttons(page):
-    item = owner_item("designate-human-reader")
+    shown = item(OWNER_ACTS, "designate-human-reader")
     call(
         page,
-        "p.showRequests({requests: [args[0]]}, (item, act) => { window.answered = [item.locator, act]; });",
-        item,
+        "p.showRequests({requests: [args[0]]}, (shown, act) => { window.answered = [shown.locator, act]; });",
+        shown,
     )
     page.get_by_role("button", name="Cancel").click()
-    assert page.evaluate("window.answered") == [item["locator"], "deny"]
-    page.get_by_role("button", name=item["rendered"]["action"]).click()
-    assert page.evaluate("window.answered") == [item["locator"], "approve"]
+    assert page.evaluate("window.answered") == [shown["locator"], "deny"]
+    page.get_by_role("button", name=shown["rendered"]["action"]).click()
+    assert page.evaluate("window.answered") == [shown["locator"], "approve"]
 
 
 def test_nothing_waiting_says_so(page):
@@ -223,8 +188,8 @@ def test_enrolment_shows_one_step_at_a_time(page):
 
 
 def test_the_enrolment_confirmation_button_follows_what_it_confirms(page):
-    item = confirmation_item()
-    call(page, "p.showConfirm(args[0]);", item)
+    shown = item(REQUESTS, "creation-is-not-effect")
+    call(page, "p.showConfirm(args[0]);", shown)
     assert page.locator("main button:visible").all_inner_texts() == [
         "Confirm with your key"
     ]
@@ -257,7 +222,7 @@ def test_an_ended_session_leaves_the_sign_in_page_with_its_refusal(page):
         "p.showSignedIn(args[0]); p.showOutcome(args[1], 'deny');"
         " p.showRequests({requests: [args[1], args[1]]}, () => p.run(async () => { throw new Error('session_expired'); }));",
         {"person": PERSON, "organisation": "example.com"},
-        owner_item("designate-human-reader"),
+        item(OWNER_ACTS, "designate-human-reader"),
     )
     page.get_by_role("button", name="Cancel").click()
     page.locator("#failure").wait_for()
@@ -274,7 +239,7 @@ def test_an_ended_session_leaves_the_sign_in_page_with_its_refusal(page):
     assert walked[:2] == ["Technical details", "Sign in with an approval key"]
 
 
-def enrolment_page(page, origin):  # noqa: F811
+def enrolment_page(page, origin):
     # The enrolment route without a link: the page draws nothing by itself.
     page.goto(origin + "/enroll")
     expose(page)
@@ -282,7 +247,7 @@ def enrolment_page(page, origin):  # noqa: F811
 
 def test_an_ended_window_on_the_enrolment_page_asks_to_open_the_link_again(
     page,
-    origin,  # noqa: F811
+    origin,
 ):
     enrolment_page(page, origin)
     call(
@@ -299,7 +264,7 @@ def test_an_ended_window_on_the_enrolment_page_asks_to_open_the_link_again(
 
 def test_an_ended_window_before_the_enrolment_form_shows_asks_the_same(
     page,
-    origin,  # noqa: F811
+    origin,
 ):
     # Another tab can replace the browser token between this tab's first two calls.
     enrolment_page(page, origin)
@@ -319,24 +284,26 @@ def test_an_ended_window_before_the_enrolment_form_shows_asks_the_same(
 
 def test_a_request_changed_since_it_was_shown_is_shown_again_before_any_key_prompt(
     page,
-    origin,  # noqa: F811
+    origin,
 ):
-    shown = confirmation_item()
-    changed = confirmation_item()
+    shown = item(REQUESTS, "creation-is-not-effect")
+    changed = item(REQUESTS, "creation-is-not-effect")
     changed["digest"] = "b" * 64
     changed["request"]["act"]["expected_revision"] += 1
     answers = [shown, changed]
 
     def options(route):
-        item = answers.pop(0)
+        answer = answers.pop(0)
         body = {
-            "request": item["request"],
-            "digest": item["digest"],
-            "rendered": item["rendered"],
+            "request": answer["request"],
+            "digest": answer["digest"],
+            "rendered": answer["rendered"],
             "id": "x",
         }
         route.fulfill(json=body)
 
+    # Played back, not the service: a request that changes between two calls needs an open enrollment and a
+    # registry, which the integration suite and the image smoke have and this service, with no database, does not.
     page.route(
         "**/browser/enrollment/options",
         lambda r: r.fulfill(json={"organisation": "customer.example", "csrf": "c"}),
@@ -371,8 +338,8 @@ def test_a_request_changed_since_it_was_shown_is_shown_again_before_any_key_prom
 
 
 def test_a_team_member_request_says_who_asked_before_the_buttons(page):
-    item = {**owner_item("designate-human-reader"), "asked_by": ASKED}
-    call(page, "p.showRequests({requests: [args[0]]}, () => {});", item)
+    shown = {**item(OWNER_ACTS, "designate-human-reader"), "asked_by": ASKED}
+    call(page, "p.showRequests({requests: [args[0]]}, () => {});", shown)
     article = page.locator("#requests article")
     asked = article.get_by_text("Asked by ana in demo", exact=True)
     code = article.locator(".check-code").bounding_box()
@@ -384,7 +351,7 @@ def test_a_request_without_a_verified_asker_says_nothing_about_who_asked(page):
     call(
         page,
         "p.showRequests({requests: [args[0]]}, () => {});",
-        owner_item("designate-human-reader"),
+        item(OWNER_ACTS, "designate-human-reader"),
     )
     assert page.locator("#requests .asked").count() == 0
 
@@ -394,7 +361,7 @@ def test_a_technical_request_keeps_its_record_without_asked_by(page):
     call(
         page,
         "p.showRequests({requests: [args[0]]}, () => {});",
-        {**fixed_item(), "asked_by": ASKED},
+        {**item(REQUESTS, "presentation-exact-caller"), "asked_by": ASKED},
     )
     assert page.locator("#requests h2").text_content() == "Add a human"
     assert page.locator("#requests .asked").count() == 0

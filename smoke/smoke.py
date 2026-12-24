@@ -46,6 +46,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import (
     Ed25519PrivateKey,
 )
+from page_widths import WIDTHS
 from playwright.async_api import async_playwright
 
 from approval_service.answers import assemble_receipt, read_answer
@@ -240,10 +241,6 @@ class Signed:
         )
         assert response.status_code == 200, (purpose, response.text)
         return response.json()
-
-
-# The widths every state is pictured at: a phone and a desk.
-WIDTHS = (390, 1280)
 
 
 class Screens:
