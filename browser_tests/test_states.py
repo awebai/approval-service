@@ -192,11 +192,14 @@ def test_enrolment_shows_one_step_at_a_time(page):
     assert buttons.all_inner_texts() == ["Register a key"]
 
     call(page, "p.showEnrolment('registered', args[0]);", "example.com")
-    assert text(page, "#status") == (
+    # The heading, then what happened and what next, then the button.
+    assert text(page, "#enrollment p") == (
         "Key registered. Register a second one if you have it. Then the person who sent you the link has "
         "to continue. Keep the link: you come back to it to confirm."
     )
-    assert not page.locator("#enrollment p").is_visible()
+    heading = page.locator("#enrollment h2").bounding_box()["y"]
+    words = page.locator("#enrollment p").bounding_box()["y"]
+    assert heading < words < page.locator("#register").bounding_box()["y"]
     assert buttons.all_inner_texts() == ["Register another key"]
 
 
@@ -222,3 +225,19 @@ def test_the_enrolment_confirmation_button_follows_what_it_confirms(page):
     assert text(page, "#status") == (
         "Confirmed. The person who sent you the link has to activate your key before you can sign in with it."
     )
+
+
+def test_an_ended_session_leaves_the_sign_in_page_with_its_refusal(page):
+    sign_in = text(page, "#status")
+    call(
+        page,
+        "p.showSignedIn(args[0]); p.showOutcome(args[1], 'deny'); p.showRequests({requests: [args[1], args[1]]}, () => {});"
+        " p.showSignedOut(); p.showFailure('session_expired', 'example.com');",
+        {"person": PERSON, "organisation": "example.com"},
+        owner_item("designate-human-reader"),
+    )
+    assert text(page, "#status") == sign_in
+    assert page.locator("#login").is_visible()
+    assert text(page, "#failure p") == "You were signed out. Sign in again."
+    for gone in ("#identity", "#outcome", "#count", "#requests article"):
+        assert not page.locator(gone).is_visible(), gone

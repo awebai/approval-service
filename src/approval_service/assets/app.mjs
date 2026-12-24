@@ -152,6 +152,8 @@ const identity = document.querySelector('#identity');
 const enrolment = document.querySelector('#enrollment');
 const register = document.querySelector('#register');
 let organisation;
+// The sign-in words are the page's own, as it first loads.
+const signIn = status.textContent;
 
 // What the page shows. Each takes the data it shows and nothing else, so every state can be drawn alone.
 function showFailure(code, where) {
@@ -161,6 +163,11 @@ function showFailure(code, where) {
   const value = document.createElement('code'); value.textContent = code;
   details.append(summary, value);
   failure.replaceChildren(sentence, details); failure.hidden = false;
+}
+// A session that has ended leaves the sign-in page, with nothing of what was shown under it.
+function showSignedOut() {
+  status.textContent = signIn; login.hidden = false; identity.hidden = true;
+  outcome.hidden = true; count.hidden = true; list.replaceChildren();
 }
 function showSignedIn(body) {
   login.hidden = true;
@@ -192,10 +199,10 @@ function showRequests(body, answer) {
 function showEnrolment(step, where, confirmation) {
   enrolment.hidden = false; login.hidden = true;
   const text = enrolment.querySelector('p');
-  text.hidden = step !== 'register';
-  text.textContent = WORDS.enrol(where);
+  text.hidden = !['register', 'registered'].includes(step);
+  text.textContent = step === 'registered' ? WORDS.registered : WORDS.enrol(where);
   register.hidden = !['register', 'registered'].includes(step);
-  if (step === 'registered') { register.textContent = WORDS.registerAnother; register.className = 'another'; status.textContent = WORDS.registered; }
+  if (step === 'registered') { register.textContent = WORDS.registerAnother; register.className = 'another'; }
   if (step === 'confirm') {
     enrolment.querySelector('h2').hidden = true;
     const box = display(confirmation);
@@ -235,7 +242,11 @@ async function refresh(answered) {
 }
 async function run(action) {
   failure.hidden = true; outcome.hidden = true;
-  try { await action(); } catch (error) { showFailure(error.name === 'Error' ? error.message : error.name, organisation); }
+  try { await action(); } catch (error) {
+    const code = error.name === 'Error' ? error.message : error.name;
+    if (family(code) === 'signed_out' && enrolment.hidden) showSignedOut();
+    showFailure(code, organisation);
+  }
 }
 login.onclick = () => run(async () => {
   const options = await post('/browser/login/options', {});
