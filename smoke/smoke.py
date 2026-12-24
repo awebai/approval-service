@@ -52,6 +52,7 @@ from approval_service.answers import assemble_receipt, read_answer
 from approval_service.canonical import canonical
 from approval_service.definitions import definition_ref
 from approval_service.encoding import decode, encode
+from approval_service.http import REQUESTS_PER_IP
 from approval_service.metadata_cache import default_manifest
 from approval_service.registration import check_registration
 from approval_service.trust import read_trust
@@ -810,7 +811,7 @@ async def journey(stack: AsyncExitStack):
 
     # 7. Client addresses through the proxy (docs/HOSTED.md, section 5). Last,
     # because it spends this caller's budget for the rest of the minute.
-    budget = int(env.get("AWSIGN_REQUESTS_PER_IP_PER_MINUTE", "600"))
+    budget = int(env.get("AWSIGN_REQUESTS_PER_IP_PER_MINUTE", REQUESTS_PER_IP))
     codes = []
     for n in range(budget + 1):
         forged = f"192.0.2.{n % 250 + 1}"
