@@ -8,8 +8,8 @@ import cbor2
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec, ed25519, padding, rsa
 
-from approval_service.canonical import canonical as canon
-from approval_service.encoding import encode as b64
+from approval_service.canonical import canonical
+from approval_service.encoding import encode
 
 PREFIX = b"aweb.human-approval-request/1\n"
 BINDING_PREFIX = b"aweb.human-enrollment-binding/1\n"
@@ -45,8 +45,8 @@ def fixture(algorithm=-7, seed=1):
         n = private.public_key().public_numbers()
         cose = {1: 3, 3: -257, -1: n.n.to_bytes(256, "big"), -2: n.e.to_bytes(3, "big")}
     credential = {
-        "id": b64(b"credential-for-person-p"),
-        "key": b64(cbor2.dumps(cose)),
+        "id": encode(b"credential-for-person-p"),
+        "key": encode(cbor2.dumps(cose)),
         "algorithm": algorithm,
         "grade": "passkey_uv",
         "snapshot": None,
@@ -85,16 +85,16 @@ def fixture(algorithm=-7, seed=1):
         "nonce": {"kid": "k1", "value": ""},
     }
     secret = b"enforcer-only-secret-32-bytes-long"
-    request["nonce"]["value"] = b64(
-        hmac.digest(secret, NONCE_PREFIX + canon(request), "sha256")
+    request["nonce"]["value"] = encode(
+        hmac.digest(secret, NONCE_PREFIX + canonical(request), "sha256")
     )
     signed = {
         "binding": binding,
-        "signature": b64(issuer.sign(BINDING_PREFIX + canon(binding))),
+        "signature": encode(issuer.sign(BINDING_PREFIX + canonical(binding))),
     }
     receipt = {
         "version": 1,
-        "request_bytes": b64(canon(request)),
+        "request_bytes": encode(canonical(request)),
         "binding": signed,
         "id_chain": [],
         "assertion": assertion(private, algorithm, request, credential["id"]),
@@ -128,11 +128,11 @@ def assertion(
     uv=True,
     origin="https://approval.example.test",
 ):
-    challenge = hashlib.sha256(PREFIX + canon(request)).digest()
-    client = canon(
+    challenge = hashlib.sha256(PREFIX + canonical(request)).digest()
+    client = canonical(
         {
             "type": "webauthn.get",
-            "challenge": b64(challenge),
+            "challenge": encode(challenge),
             "origin": origin,
             "crossOrigin": False,
         }
@@ -151,26 +151,26 @@ def assertion(
         sig = private.sign(signed, padding.PKCS1v15(), hashes.SHA256())
     return {
         "id": credential_id,
-        "client_data_json": b64(client),
-        "authenticator_data": b64(auth),
-        "signature": b64(sig),
+        "client_data_json": encode(client),
+        "authenticator_data": encode(auth),
+        "signature": encode(sig),
     }
 
 
 def resign(world, binding):
     return {
         "binding": copy.deepcopy(binding),
-        "signature": b64(world["issuer"].sign(BINDING_PREFIX + canon(binding))),
+        "signature": encode(world["issuer"].sign(BINDING_PREFIX + canonical(binding))),
     }
 
 
 def signed_client(world, make_client):
     """Sign exact caller-chosen client bytes, including adversarial encodings."""
-    challenge = hashlib.sha256(PREFIX + canon(world["request"])).digest()
+    challenge = hashlib.sha256(PREFIX + canonical(world["request"])).digest()
     client = make_client(
         {
             "type": "webauthn.get",
-            "challenge": b64(challenge),
+            "challenge": encode(challenge),
             "origin": world["receipt"]["binding"]["binding"]["origin"],
             "crossOrigin": False,
         }
@@ -181,7 +181,7 @@ def signed_client(world, make_client):
     )
     world["receipt"]["assertion"] = {
         "id": world["receipt"]["assertion"]["id"],
-        "client_data_json": b64(client),
-        "authenticator_data": b64(auth),
-        "signature": b64(sig),
+        "client_data_json": encode(client),
+        "authenticator_data": encode(auth),
+        "signature": encode(sig),
     }

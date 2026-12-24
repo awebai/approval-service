@@ -17,7 +17,10 @@ from nacl.signing import SigningKey
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
-from receipts import assertion, b64, canon, fixture
+from receipts import assertion, fixture
+
+from approval_service.canonical import canonical
+from approval_service.encoding import encode
 
 path = ROOT / "vectors/later-enrollment-v1.json"
 if path.exists():
@@ -35,13 +38,16 @@ def did(key):
 def signed(key, purpose, field, value):
     return {
         field: copy.deepcopy(value),
-        "signature": b64(key.sign(domains[purpose].encode() + canon(value)).signature),
+        "signature": encode(
+            key.sign(domains[purpose].encode() + canonical(value)).signature
+        ),
     }
 
 
 def commitment(purpose, value):
     return (
-        "sha256:" + hashlib.sha256(domains[purpose].encode() + canon(value)).hexdigest()
+        "sha256:"
+        + hashlib.sha256(domains[purpose].encode() + canonical(value)).hexdigest()
     )
 
 
@@ -69,7 +75,7 @@ def construction(
     }
     certificate = {
         "certificate": cert,
-        "signature": b64(
+        "signature": encode(
             certificate_signer.sign(id_certificate_signing_bytes(cert)).signature
         ),
     }
@@ -80,7 +86,7 @@ def construction(
     )
     if alternative_credential:
         extra = copy.deepcopy(w2["receipt"]["binding"]["binding"]["credentials"][0])
-        extra["id"] = b64(b"second-enrolled-credential")
+        extra["id"] = encode(b"second-enrolled-credential")
         b["credentials"].append(extra)
     binding = signed(issuer, "binding", "binding", b)
     intent = signed(
@@ -97,7 +103,7 @@ def construction(
             "requester": requester,
             "origin": b["origin"],
             "rp_id": b["rp_id"],
-            "challenge": b64(bytes([17]) * 32),
+            "challenge": encode(bytes([17]) * 32),
             "not_before": 1000,
             "deadline": 1300,
         },
@@ -112,7 +118,7 @@ def construction(
         definition={
             "id": definition["id"],
             "version": 1,
-            "sha256": hashlib.sha256(canon(definition)).hexdigest(),
+            "sha256": hashlib.sha256(canonical(definition)).hexdigest(),
         },
         act={
             "operation": "enrollment.confirm",
@@ -126,13 +132,13 @@ def construction(
         },
     )
     r["nonce"]["value"] = ""
-    r["nonce"]["value"] = b64(
-        hmac.digest(w["secret"], domains["nonce"].encode() + canon(r), "sha256")
+    r["nonce"]["value"] = encode(
+        hmac.digest(w["secret"], domains["nonce"].encode() + canonical(r), "sha256")
     )
     credential = b["credentials"][0]
     receipt = {
         "version": 1,
-        "request_bytes": b64(canon(r)),
+        "request_bytes": encode(canonical(r)),
         "binding": binding,
         "id_chain": [certificate],
         "assertion": assertion(
@@ -170,7 +176,7 @@ def construction(
             "certificate": cid,
             "identity_key": did(person_key),
             "issuer": did(issuer),
-            "issuer_public_key": b64(bytes(issuer.verify_key)),
+            "issuer_public_key": encode(bytes(issuer.verify_key)),
             "namespace_issuer": did(issuer),
             "observed_at": 1100,
         },
