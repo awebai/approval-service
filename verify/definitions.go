@@ -89,10 +89,8 @@ func CheckDefinition(request map[string]any) error {
 		}
 		teams := target["teams"].([]any)
 		// Like Python, check whole-list ordering before any team domain.
-		for i := 1; i < len(teams); i++ {
-			if teams[i].(string) < teams[i-1].(string) {
-				return refuse("definition_invalid")
-			}
+		if !ascending(teams) {
+			return refuse("definition_invalid")
 		}
 		for _, item := range teams {
 			team := item.(string)
@@ -115,13 +113,20 @@ func CheckDefinition(request map[string]any) error {
 			return refuse("team_organisation_mismatch")
 		}
 		// owner-act.md: a set's installations are distinct and ascending.
-		if ids, ok := object(object(object(request, "act"), "target"), "facts")["installation_ids"].([]any); ok {
-			for i := 1; i < len(ids); i++ {
-				if ids[i].(string) < ids[i-1].(string) {
-					return refuse("definition_invalid")
-				}
-			}
+		if ids, ok := object(object(object(request, "act"), "target"), "facts")["installation_ids"].([]any); ok && !ascending(ids) {
+			return refuse("definition_invalid")
 		}
 	}
 	return nil
+}
+
+// ascending reports whether a list of strings is in non-decreasing order, as
+// Python's x == sorted(x); distinctness, where required, is the schema's.
+func ascending(items []any) bool {
+	for i := 1; i < len(items); i++ {
+		if items[i].(string) < items[i-1].(string) {
+			return false
+		}
+	}
+	return true
 }
