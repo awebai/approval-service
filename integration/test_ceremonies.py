@@ -5,20 +5,16 @@ no credential or active enrollment is inserted by the tests with SQL.
 """
 
 import hashlib
-import sys
 import time
-from pathlib import Path
 
 import pytest
+from receipts import PREFIX, b64, signed_client
 
 from approval_service.canonical import canonical
 from approval_service.ceremonies import Ceremonies
 from approval_service.requester import AdmittedRequester
 from approval_service.store import StoreRefused
 from approval_service.verify import Refused
-
-sys.path.insert(0, str(Path(__file__).parents[1] / "tests"))
-from receipts import PREFIX, b64, signed_client
 
 
 async def active_port(store):
