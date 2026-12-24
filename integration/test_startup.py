@@ -80,6 +80,8 @@ async def test_serve_refuses_database_at_002_without_applying_003(tmp_path):
             **os.environ,
             "AWSIGN_DATABASE_URL": os.environ["APPROVAL_TEST_DATABASE_URL"],
             "AWSIGN_DATABASE_SCHEMA": store.schema,
+            "AWSIGN_ORIGIN": "https://approval.example.test",
+            "AWSIGN_RP_ID": "approval.example.test",
             "AWSIGN_GRADING": "passkey_only",
         }
         env.pop("PYTHONPATH", None)
@@ -124,9 +126,12 @@ async def test_serve_refuses_database_at_002_without_applying_003(tmp_path):
 async def test_locked_product_starts_and_reports_metadata_readiness(
     store, tmp_path, mode, health_status
 ):
+    # The database URL comes from a file, as a Render secret file supplies it.
+    url_file = tmp_path / "database-url"
+    url_file.write_text(os.environ["APPROVAL_TEST_DATABASE_URL"] + "\n")
     env = {
         **os.environ,
-        "AWSIGN_DATABASE_URL": os.environ["APPROVAL_TEST_DATABASE_URL"],
+        "AWSIGN_DATABASE_URL_FILE": str(url_file),
         "AWSIGN_DATABASE_SCHEMA": store.schema,
         "AWSIGN_ORIGIN": "https://approval.example.test",
         "AWSIGN_RP_ID": "approval.example.test",
@@ -137,6 +142,7 @@ async def test_locked_product_starts_and_reports_metadata_readiness(
     # The broader registry suite can overlay its frozen source. This startup
     # check must use the standalone project's actual installed resolution.
     env.pop("PYTHONPATH", None)
+    env.pop("AWSIGN_DATABASE_URL", None)
     root = Path(__file__).parents[1]
     child = await asyncio.create_subprocess_exec(
         "uv",
@@ -176,3 +182,47 @@ async def test_locked_product_starts_and_reports_metadata_readiness(
         )
         assert response.status_code == 200
         assert response.json()["allowCredentials"] == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "change,message",
+    [
+        ({"AWSIGN_ORIGIN": None}, b"AWSIGN_ORIGIN is required"),
+        ({"AWSIGN_RP_ID": None}, b"AWSIGN_RP_ID is required"),
+        (
+            {"AWSIGN_DATABASE_URL_FILE": "/nonexistent"},
+            b"Set AWSIGN_DATABASE_URL or AWSIGN_DATABASE_URL_FILE, not both",
+        ),
+    ],
+)
+async def test_serve_refuses_an_unset_address_or_conflicting_settings(change, message):
+    env = {
+        **os.environ,
+        "AWSIGN_DATABASE_URL": os.environ["APPROVAL_TEST_DATABASE_URL"],
+        "AWSIGN_ORIGIN": "https://approval.example.test",
+        "AWSIGN_RP_ID": "approval.example.test",
+        "AWSIGN_GRADING": "passkey_only",
+    }
+    env.pop("PYTHONPATH", None)
+    for name, value in change.items():
+        if value is None:
+            env.pop(name, None)
+        else:
+            env[name] = value
+    child = await asyncio.create_subprocess_exec(
+        "uv",
+        "run",
+        "--frozen",
+        "awsign",
+        "serve",
+        "--port",
+        "0",
+        cwd=Path(__file__).parents[1],
+        env=env,
+        stdout=asyncio.subprocess.DEVNULL,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    _, error = await asyncio.wait_for(child.communicate(), 10)
+    assert child.returncode != 0
+    assert message in error

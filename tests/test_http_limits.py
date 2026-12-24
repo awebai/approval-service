@@ -51,6 +51,54 @@ async def test_ip_budget_cannot_be_reset_by_descriptors_paths_or_forwarded_heade
         assert r.status_code == 400 and r.json()["error"]["code"] == "body_invalid"
 
 
+# Render's documented-by-observation chain: the balancer's peer address is a
+# varying 10.x address and it appends the Cloudflare edge that connected to it;
+# Cloudflare appends the caller. Anything left of the caller is caller-written.
+RENDER_TRUSTED = "10.0.0.0/8,173.245.48.0/20,2400:cb00::/32"
+
+
+@pytest.mark.asyncio
+async def test_trusted_proxy_networks_key_the_budget_on_the_caller_behind_render():
+    from approval_service.cli import server_config
+
+    app = create_app(
+        None,
+        public=None,
+        origin="https://approval.example.test",
+        rp_id="approval.example.test",
+        grading=EnrollmentGrading("passkey_only", None),
+        requests_per_ip=1,
+    )
+    config = server_config(
+        app, bind="0.0.0.0", port=0, trusted_proxy_ips=RENDER_TRUSTED
+    )
+    config.load()
+
+    async def status(peer, chain):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=config.loaded_app, client=(peer, 1234)),
+            base_url="https://approval.example.test",
+        ) as caller:
+            response = await caller.get(
+                "/v1/missing", headers={"X-Forwarded-For": chain}
+            )
+            return response.status_code
+
+    edge = "173.245.48.7"
+    assert await status("10.24.0.7", f"198.51.100.1, {edge}") == 404
+    # A different balancer address and a forged left entry change nothing.
+    assert await status("10.31.9.2", f"192.0.2.99, 198.51.100.1, {edge}") == 429
+    # Another caller has its own budget.
+    assert await status("10.26.1.1", f"198.51.100.2, {edge}") == 404
+    # A caller reaching the balancer directly is keyed on the address it
+    # appended, whatever it wrote before it.
+    assert await status("10.24.0.7", "203.0.113.5, 198.51.100.3") == 404
+    assert await status("10.24.0.7", "203.0.113.6, 198.51.100.3") == 429
+    # An untrusted peer's header is ignored: its own address is the key.
+    assert await status("192.0.2.50", "198.51.100.4") == 404
+    assert await status("192.0.2.50", "198.51.100.5") == 429
+
+
 @pytest.mark.asyncio
 async def test_missing_peer_has_a_shared_finite_budget():
     app = create_app(
