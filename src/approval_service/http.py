@@ -125,7 +125,7 @@ def create_app(store, *, public, origin, rp_id, grading, requests_per_ip=600):
             )
         response.headers["Cache-Control"] = "no-store"
         response.headers["Content-Security-Policy"] = (
-            "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+            "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
         )
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
@@ -631,6 +631,22 @@ def create_app(store, *, public, origin, rp_id, grading, requests_per_ip=600):
         return Response(
             files("approval_service").joinpath("assets/app.mjs").read_text(),
             media_type="text/javascript",
+        )
+
+    @app.get("/assets/awsign.css")
+    async def stylesheet():
+        return Response(
+            files("approval_service").joinpath("assets/awsign.css").read_text(),
+            media_type="text/css",
+        )
+
+    @app.get("/assets/inter.woff2")
+    @app.get("/assets/jetbrains-mono.woff2")
+    async def font(request: Request):
+        name = request.url.path.removeprefix("/assets/")
+        return Response(
+            files("approval_service").joinpath("assets", name).read_bytes(),
+            media_type="font/woff2",
         )
 
     @app.get("/")
