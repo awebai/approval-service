@@ -207,7 +207,11 @@ python -m approval_service.metadata_cache \
 ```
 
 The loader prints the verified `sequence` and `valid_until`; on any failure it
-exits 1 and the running pin is left alone. The process reads
+exits 1 and the running pin is left alone. FIDO answers `429 Too Many Requests`
+to repeated blob downloads from one address (observed twice from one host on
+24 Dec 2026): on a 429 nothing is installed; run the same commands once more
+after at least an hour, never in a loop. If the CRL day passes meanwhile, the
+pin can no longer be fetched: install the next day's renewal instead. The process reads
 `AWSIGN_MDS_MANIFEST` once a minute and installs a changed file only if it
 verifies: pins, signature, chain, CRLs, dates, and a sequence no lower than
 the one installed. Within two minutes, `https://<awsign-host>/health` shows the
@@ -225,8 +229,11 @@ The approval-service maintainer lands each pin through the `metadata-pin`
 workflow's pull request (deployment.md). The operator installs it the same day.
 
 The alarm is a non-200 answer from `https://<awsign-host>/health/enrollment`,
-or a `metadata.reload_error` in `/health`, read at least hourly from outside
-Render. Render's own health check reads only `/health` and tells nobody.
+a `metadata.reload_error` in its body, or under 72 hours of
+`metadata.seconds_remaining` (a landed renewal that was never installed), read
+at least hourly from outside Render. `scripts/enrollment_alarm.sh
+https://<awsign-host>/health/enrollment` applies exactly that rule (approval-service
+PR 17). Render's own health check reads only `/health` and tells nobody.
 deployment.md's hourly `metadata_cache --check` cannot run as a Render cron
 job, because a cron job cannot mount the service's disk; the
 `/health/enrollment` probe covers the same deadlines, since the service
