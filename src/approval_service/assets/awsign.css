@@ -334,12 +334,6 @@ main:has(#requests > button) #register:hover {
   margin-bottom: 0.5rem;
 }
 
-/* The reference is for whoever checks the request against the record. */
-#requests article dd:last-of-type {
-  color: var(--subtle-foreground);
-  font-family: var(--font-mono);
-}
-
 @media (min-width: 768px) {
   #requests article dl {
     grid-template-columns: 8rem minmax(0, 1fr);
