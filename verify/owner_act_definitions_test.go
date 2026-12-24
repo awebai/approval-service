@@ -2,7 +2,7 @@ package verify
 
 import "testing"
 
-// The same held owner-act and apps.govern cases the Python checker reads.
+// The same held owner-act cases the Python checker reads.
 func TestOwnerActDefinitions(t *testing.T) {
 	for _, item := range seamCases(t, "owner-act-definitions") {
 		c := item.(map[string]any)

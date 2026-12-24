@@ -21,7 +21,7 @@
         "definition": {
           "id": "owner_act.sign",
           "version": 1,
-          "sha256": "c7946ce41ecd93d0f54464a9f3fc326db548fd7b416addeec0274c6770cc37dc"
+          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
         },
         "act": {
           "operation": "owner_act.sign",
@@ -58,6 +58,62 @@
       }
     },
     {
+      "id": "activate-production",
+      "owner_act_case": "activate_production",
+      "owner_act_signing_bytes_b64url": "YXdlYi5vd25lci1hY3QvMQp7ImFjdCI6Imhvb2stYmluZGluZy5hY3RpdmF0ZSIsImF1ZCI6Imh0dHBzOi8vYXdlYi5leGFtcGxlLmNvbSIsImV4cGlyZXNfYXQiOiIyMDI2LTEwLTIwVDEyOjA1OjAwWiIsImlzc3VlZF9hdCI6IjIwMjYtMTAtMjBUMTI6MDA6MDBaIiwibm9uY2UiOiIwMjAyMDIwMjAyMDIwMjAyMDIwMjAyMDIwMjAyMDIwMiIsInN1YmplY3QiOnsiYXBwX2lkIjoic2VjcmV0cyIsImJpbmRpbmdfaWQiOiIwMTkyZjBjNC02ZjFlLTdjM2EtOWE1MS0zZDJiOGUwZjRjMTEiLCJjYXRhbG9nX2lkIjoiYXdlYi5ob29rcyIsImNhdGFsb2dfdmVyc2lvbiI6MSwiZGlnZXN0Ijoic2hhMjU2OjlmODZkMDgxODg0YzdkNjU5YTJmZWFhMGM1NWFkMDE1YTNiZjRmMWIyYjBiODIyY2QxNWQ2YzE1YjBmMDBhMDgiLCJnZW5lcmF0aW9uIjoyLCJob29rIjoicG9zdC1zZWNyZXQtdXNlLWhvb2siLCJpbnN0YWxsYXRpb25faWQiOiIxYjRlMjhiYS0yZmExLTRkM2ItYTNmNS1lZjE5YjVhNzYzM2IiLCJraW5kIjoicHJvZHVjdGlvbiIsIm9yaWdpbiI6Imh0dHBzOi8vc2VjcmV0cy5leGFtcGxlLmNvbSIsInJlYWRzIjpbXX0sInRlYW1faWQiOiJkZW1vOmV4YW1wbGUuY29tIiwidGVhbV9rZXlfZGlkIjoiZGlkOmtleTp6Nk1rdEZvdnpjYXBOWnlaQld6RkpwQ1hmMjZCOFhMS2RYdHdmd25YWEZlYlBnek0iLCJ0eXBlIjoiYXdlYi5vd25lci1hY3QiLCJ2IjoxfQ",
+      "request": {
+        "version": 1,
+        "purpose": "act_approval",
+        "organisation": "example.com",
+        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+        "requester": {
+          "kind": "identity",
+          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
+        },
+        "enforcer": {
+          "audience": "https://app.aweb.example"
+        },
+        "definition": {
+          "id": "owner_act.sign",
+          "version": 1,
+          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
+        },
+        "act": {
+          "operation": "owner_act.sign",
+          "target": {
+            "team_id": "demo:example.com",
+            "act": "hook-binding.activate",
+            "aud": "https://aweb.example.com",
+            "signing_sha256": "ba92ca4fdd9533b04471da1c27a722d8ad68f12bde9d823bb34d55899dee5311",
+            "app_id": "secrets",
+            "origin": "https://secrets.example.com",
+            "facts": {
+              "binding_id": "0192f0c4-6f1e-7c3a-9a51-3d2b8e0f4c11",
+              "hook": "post-secret-use-hook",
+              "kind": "production",
+              "catalog_id": "aweb.hooks",
+              "catalog_version": 1,
+              "digest": "sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+            }
+          },
+          "expected_revision": 3
+        },
+        "not_before": 1792497600,
+        "deadline": 1792497900,
+        "nonce": {
+          "kid": "k1",
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "accept": true,
+      "display": {
+        "heading": "Let secrets.example.com write the record of every use of a secret in demo?",
+        "consequence": "secrets.example.com will add the record of every use of a secret to the records of demo at example.com, from now on. Nothing is sent to secrets.example.com. You can stop it later.",
+        "action": "Let it write"
+      }
+    },
+    {
       "id": "revoke-registration",
       "owner_act_case": "revoke_registration",
       "owner_act_signing_bytes_b64url": "YXdlYi5vd25lci1hY3QvMQp7ImFjdCI6Imhvb2stYmluZGluZy5yZXZva2UiLCJhdWQiOiJodHRwczovL2F3ZWIuZXhhbXBsZS5jb20iLCJleHBpcmVzX2F0IjoiMjAyNi0xMC0yMFQxMjowNTowMFoiLCJpc3N1ZWRfYXQiOiIyMDI2LTEwLTIwVDEyOjAwOjAwWiIsIm5vbmNlIjoiMDMwMzAzMDMwMzAzMDMwMzAzMDMwMzAzMDMwMzAzMDMiLCJzdWJqZWN0Ijp7ImFwcF9pZCI6ImxvZ3MiLCJiaW5kaW5nX2lkIjoiNmY5NjE5ZmYtOGI4Ni00MDExLWI0MmQtMDBjMDRmYzk2NGZmIiwiY2F0YWxvZ19pZCI6ImF3ZWIuaG9va3MiLCJjYXRhbG9nX3ZlcnNpb24iOjEsImRpZ2VzdCI6InNoYTI1Njo5Zjg2ZDA4MTg4NGM3ZDY1OWEyZmVhYTBjNTVhZDAxNWEzYmY0ZjFiMmIwYjgyMmNkMTVkNmMxNWIwZjAwYTA4IiwiZ2VuZXJhdGlvbiI6MiwiaG9vayI6InBvc3Qtc2VjcmV0LXVzZS1ob29rIiwiaW5zdGFsbGF0aW9uX2lkIjoiMWI0ZTI4YmEtMmZhMS00ZDNiLWEzZjUtZWYxOWI1YTc2MzNiIiwia2luZCI6InJlZ2lzdHJhdGlvbiIsIm1ldGhvZCI6IlBPU1QiLCJvcmlnaW4iOiJodHRwczovL2xvZ3MuZXhhbXBsZS5jb20iLCJwYXRoIjoiL2hvb2tzL2luZ2VzdCIsInNjb3BlcyI6WyJsb2dzOmluZ2VzdCJdLCJ0b29sIjoiaW5nZXN0In0sInRlYW1faWQiOiJkZW1vOmV4YW1wbGUuY29tIiwidGVhbV9rZXlfZGlkIjoiZGlkOmtleTp6Nk1rdEZvdnpjYXBOWnlaQld6RkpwQ1hmMjZCOFhMS2RYdHdmd25YWEZlYlBnek0iLCJ0eXBlIjoiYXdlYi5vd25lci1hY3QiLCJ2IjoxfQ",
@@ -77,7 +133,7 @@
         "definition": {
           "id": "owner_act.sign",
           "version": 1,
-          "sha256": "c7946ce41ecd93d0f54464a9f3fc326db548fd7b416addeec0274c6770cc37dc"
+          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
         },
         "act": {
           "operation": "owner_act.sign",
@@ -108,7 +164,7 @@
       "accept": true,
       "display": {
         "heading": "Stop sending logs.example.com the record of every use of a secret in demo?",
-        "consequence": "logs.example.com will no longer receive the record of every use of a secret in demo at example.com. Parts of the app may stop working for this team until you turn it on again. Only you can turn it on again.",
+        "consequence": "logs.example.com will no longer receive the record of every use of a secret in demo at example.com. Parts of the app may stop working for this team. It stays off until it is approved again.",
         "action": "Stop sending"
       }
     },
@@ -132,7 +188,7 @@
         "definition": {
           "id": "owner_act.sign",
           "version": 1,
-          "sha256": "c7946ce41ecd93d0f54464a9f3fc326db548fd7b416addeec0274c6770cc37dc"
+          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
         },
         "act": {
           "operation": "owner_act.sign",
@@ -193,7 +249,7 @@
         "definition": {
           "id": "owner_act.sign",
           "version": 1,
-          "sha256": "c7946ce41ecd93d0f54464a9f3fc326db548fd7b416addeec0274c6770cc37dc"
+          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
         },
         "act": {
           "operation": "owner_act.sign",
@@ -236,49 +292,6 @@
       }
     },
     {
-      "id": "apps-govern-assign",
-      "request": {
-        "version": 1,
-        "purpose": "act_approval",
-        "organisation": "example.com",
-        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
-        "requester": {
-          "kind": "identity",
-          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
-          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
-        },
-        "enforcer": {
-          "audience": "https://app.aweb.example"
-        },
-        "definition": {
-          "id": "apps_govern.assign",
-          "version": 1,
-          "sha256": "508226ceb0897640230390356ce2f069581ac31007986902a6ff1ecba72d6d46"
-        },
-        "act": {
-          "operation": "apps_govern.assign",
-          "target": {
-            "organisation": "example.com",
-            "holder_did_aw": "did:aw:3Ag5Mr9n4WZc1oLd6SkUt8Je",
-            "holder_address": "example.com/ben"
-          },
-          "expected_revision": 3
-        },
-        "not_before": 1792497600,
-        "deadline": 1792497900,
-        "nonce": {
-          "kid": "k1",
-          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
-        }
-      },
-      "accept": true,
-      "display": {
-        "heading": "Let example.com/ben decide which apps example.com uses?",
-        "consequence": "example.com/ben will approve what apps may do in every team of example.com, instead of you. Only example.com/ben can hand this on again.",
-        "action": "Hand it to example.com/ben"
-      }
-    },
-    {
       "id": "revoke-carries-digest",
       "request": {
         "version": 1,
@@ -296,7 +309,7 @@
         "definition": {
           "id": "owner_act.sign",
           "version": 1,
-          "sha256": "c7946ce41ecd93d0f54464a9f3fc326db548fd7b416addeec0274c6770cc37dc"
+          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
         },
         "act": {
           "operation": "owner_act.sign",
@@ -346,7 +359,7 @@
         "definition": {
           "id": "owner_act.sign",
           "version": 1,
-          "sha256": "c7946ce41ecd93d0f54464a9f3fc326db548fd7b416addeec0274c6770cc37dc"
+          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
         },
         "act": {
           "operation": "owner_act.sign",
@@ -395,7 +408,7 @@
         "definition": {
           "id": "owner_act.sign",
           "version": 1,
-          "sha256": "c7946ce41ecd93d0f54464a9f3fc326db548fd7b416addeec0274c6770cc37dc"
+          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
         },
         "act": {
           "operation": "owner_act.sign",
@@ -444,7 +457,7 @@
         "definition": {
           "id": "owner_act.sign",
           "version": 1,
-          "sha256": "c7946ce41ecd93d0f54464a9f3fc326db548fd7b416addeec0274c6770cc37dc"
+          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
         },
         "act": {
           "operation": "owner_act.sign",
@@ -494,7 +507,7 @@
         "definition": {
           "id": "owner_act.sign",
           "version": 1,
-          "sha256": "c7946ce41ecd93d0f54464a9f3fc326db548fd7b416addeec0274c6770cc37dc"
+          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
         },
         "act": {
           "operation": "owner_act.sign",
@@ -543,7 +556,7 @@
         "definition": {
           "id": "owner_act.sign",
           "version": 1,
-          "sha256": "c7946ce41ecd93d0f54464a9f3fc326db548fd7b416addeec0274c6770cc37dc"
+          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
         },
         "act": {
           "operation": "owner_act.sign",
@@ -594,7 +607,7 @@
         "definition": {
           "id": "owner_act.sign",
           "version": 1,
-          "sha256": "c7946ce41ecd93d0f54464a9f3fc326db548fd7b416addeec0274c6770cc37dc"
+          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
         },
         "act": {
           "operation": "owner_act.sign",
@@ -645,7 +658,7 @@
         "definition": {
           "id": "owner_act.sign",
           "version": 1,
-          "sha256": "c7946ce41ecd93d0f54464a9f3fc326db548fd7b416addeec0274c6770cc37dc"
+          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
         },
         "act": {
           "operation": "owner_act.sign",
@@ -695,7 +708,7 @@
         "definition": {
           "id": "owner_act.sign",
           "version": 1,
-          "sha256": "c7946ce41ecd93d0f54464a9f3fc326db548fd7b416addeec0274c6770cc37dc"
+          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
         },
         "act": {
           "operation": "owner_act.sign",
@@ -745,7 +758,7 @@
         "definition": {
           "id": "owner_act.sign",
           "version": 1,
-          "sha256": "c7946ce41ecd93d0f54464a9f3fc326db548fd7b416addeec0274c6770cc37dc"
+          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
         },
         "act": {
           "operation": "owner_act.sign",
@@ -795,7 +808,7 @@
         "definition": {
           "id": "owner_act.sign",
           "version": 1,
-          "sha256": "c7946ce41ecd93d0f54464a9f3fc326db548fd7b416addeec0274c6770cc37dc"
+          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
         },
         "act": {
           "operation": "owner_act.sign",
@@ -845,7 +858,7 @@
         "definition": {
           "id": "owner_act.sign",
           "version": 1,
-          "sha256": "c7946ce41ecd93d0f54464a9f3fc326db548fd7b416addeec0274c6770cc37dc"
+          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
         },
         "act": {
           "operation": "owner_act.sign",
@@ -894,7 +907,7 @@
         "definition": {
           "id": "owner_act.sign",
           "version": 1,
-          "sha256": "c7946ce41ecd93d0f54464a9f3fc326db548fd7b416addeec0274c6770cc37dc"
+          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
         },
         "act": {
           "operation": "team.owner_act.sign",
@@ -927,45 +940,6 @@
       "expected_error": "definition_invalid"
     },
     {
-      "id": "holder-is-a-did-key",
-      "request": {
-        "version": 1,
-        "purpose": "act_approval",
-        "organisation": "example.com",
-        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
-        "requester": {
-          "kind": "identity",
-          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
-          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
-        },
-        "enforcer": {
-          "audience": "https://app.aweb.example"
-        },
-        "definition": {
-          "id": "apps_govern.assign",
-          "version": 1,
-          "sha256": "508226ceb0897640230390356ce2f069581ac31007986902a6ff1ecba72d6d46"
-        },
-        "act": {
-          "operation": "apps_govern.assign",
-          "target": {
-            "organisation": "example.com",
-            "holder_did_aw": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM",
-            "holder_address": "example.com/ben"
-          },
-          "expected_revision": 3
-        },
-        "not_before": 1792497600,
-        "deadline": 1792497900,
-        "nonce": {
-          "kid": "k1",
-          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
-        }
-      },
-      "accept": false,
-      "expected_error": "definition_invalid"
-    },
-    {
       "id": "team-of-another-organisation",
       "request": {
         "version": 1,
@@ -983,7 +957,7 @@
         "definition": {
           "id": "owner_act.sign",
           "version": 1,
-          "sha256": "c7946ce41ecd93d0f54464a9f3fc326db548fd7b416addeec0274c6770cc37dc"
+          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
         },
         "act": {
           "operation": "owner_act.sign",
@@ -1014,45 +988,6 @@
       },
       "accept": false,
       "expected_error": "team_organisation_mismatch"
-    },
-    {
-      "id": "assignment-names-another-organisation",
-      "request": {
-        "version": 1,
-        "purpose": "act_approval",
-        "organisation": "example.com",
-        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
-        "requester": {
-          "kind": "identity",
-          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
-          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
-        },
-        "enforcer": {
-          "audience": "https://app.aweb.example"
-        },
-        "definition": {
-          "id": "apps_govern.assign",
-          "version": 1,
-          "sha256": "508226ceb0897640230390356ce2f069581ac31007986902a6ff1ecba72d6d46"
-        },
-        "act": {
-          "operation": "apps_govern.assign",
-          "target": {
-            "organisation": "other.example",
-            "holder_did_aw": "did:aw:3Ag5Mr9n4WZc1oLd6SkUt8Je",
-            "holder_address": "example.com/ben"
-          },
-          "expected_revision": 3
-        },
-        "not_before": 1792497600,
-        "deadline": 1792497900,
-        "nonce": {
-          "kid": "k1",
-          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
-        }
-      },
-      "accept": false,
-      "expected_error": "target_organisation_mismatch"
     },
     {
       "id": "definition-hash-mismatch",

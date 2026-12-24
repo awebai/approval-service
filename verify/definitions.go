@@ -115,10 +115,5 @@ func CheckDefinition(request map[string]any) error {
 			return refuse("team_organisation_mismatch")
 		}
 	}
-	if id == "apps_govern.assign" {
-		if text(object(object(request, "act"), "target"), "organisation") != text(request, "organisation") {
-			return refuse("target_organisation_mismatch")
-		}
-	}
 	return nil
 }

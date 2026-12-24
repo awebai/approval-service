@@ -68,11 +68,6 @@ def check_definition(request):
                 raise ValueError("noncanonical team ID")
             if domain != request["organisation"]:
                 raise Refused("team_organisation_mismatch")
-        if (
-            value["id"] == "apps_govern.assign"
-            and request["act"]["target"]["organisation"] != request["organisation"]
-        ):
-            raise Refused("target_organisation_mismatch")
         return value
     except Refused:
         raise
@@ -114,6 +109,9 @@ def render_display(request):
         entry = display
         if "acts" in display:
             entry = display["acts"][request["act"]["target"]["act"]]
+        if "kinds" in entry:
+            # A hook binding's words depend on which way its records flow.
+            entry = entry["kinds"][request["act"]["target"]["facts"]["kind"]]
         specs = display["values"]
 
         def value(name):

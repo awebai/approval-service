@@ -1,4 +1,4 @@
-"""Held owner-act and apps.govern approval requests against their definitions.
+"""Held owner-act approval requests against their definitions.
 
 Each owner-act case starts from an aweb `aweb.owner-act/1` vector case (aweb
 docs/vectors/owner-act-v1.json, passed as the one argument) and carries its
@@ -120,12 +120,22 @@ owner_case(
     },
 )
 owner_case(
+    "activate-production",
+    "activate_production",
+    hook_facts("activate_production", digest=True),
+    {
+        "heading": "Let secrets.example.com write the record of every use of a secret in demo?",
+        "consequence": "secrets.example.com will add the record of every use of a secret to the records of demo at example.com, from now on. Nothing is sent to secrets.example.com. You can stop it later.",
+        "action": "Let it write",
+    },
+)
+owner_case(
     "revoke-registration",
     "revoke_registration",
     hook_facts("revoke_registration", digest=False),
     {
         "heading": "Stop sending logs.example.com the record of every use of a secret in demo?",
-        "consequence": "logs.example.com will no longer receive the record of every use of a secret in demo at example.com. Parts of the app may stop working for this team until you turn it on again. Only you can turn it on again.",
+        "consequence": "logs.example.com will no longer receive the record of every use of a secret in demo at example.com. Parts of the app may stop working for this team. It stays off until it is approved again.",
         "action": "Stop sending",
     },
 )
@@ -162,26 +172,6 @@ owner_case(
             "note": "It must match the code secrets.example.com shows. If it does not, cancel.",
         },
     },
-)
-cases.append(
-    {
-        "id": "apps-govern-assign",
-        "request": request(
-            "apps_govern.assign",
-            "apps_govern.assign",
-            {
-                "organisation": ORGANISATION,
-                "holder_did_aw": "did:aw:3Ag5Mr9n4WZc1oLd6SkUt8Je",
-                "holder_address": "example.com/ben",
-            },
-        ),
-        "accept": True,
-        "display": {
-            "heading": "Let example.com/ben decide which apps example.com uses?",
-            "consequence": "example.com/ben will approve what apps may do in every team of example.com, instead of you. Only example.com/ben can hand this on again.",
-            "action": "Hand it to example.com/ben",
-        },
-    }
 )
 
 
@@ -266,21 +256,10 @@ refused(
     lambda r: r["act"].update(operation="team.owner_act.sign"),
 )
 refused(
-    "holder-is-a-did-key",
-    "apps-govern-assign",
-    lambda r: target(r).update(holder_did_aw=REQUESTER["key"]),
-)
-refused(
     "team-of-another-organisation",
     "activate-registration",
     lambda r: target(r).update(team_id="backend:other.example"),
     "team_organisation_mismatch",
-)
-refused(
-    "assignment-names-another-organisation",
-    "apps-govern-assign",
-    lambda r: target(r).update(organisation="other.example"),
-    "target_organisation_mismatch",
 )
 refused(
     "definition-hash-mismatch",
