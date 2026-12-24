@@ -5,7 +5,7 @@ const list = document.querySelector('#requests');
 let csrf;
 let enrollment;
 const locator = decodeURIComponent(location.hash.slice(1));
-// The enrolment page is its route, from the first call on, before its form is shown.
+// The enrollment page is its route, from the first call on, before its form is shown.
 const enrolling = location.pathname === '/enroll';
 function bytes(text) {
   const raw = atob(text.replaceAll('-', '+').replaceAll('_', '/'));
@@ -162,7 +162,7 @@ const failure = document.querySelector('#failure');
 const outcome = document.querySelector('#outcome');
 const count = document.querySelector('#count');
 const identity = document.querySelector('#identity');
-const enrolment = document.querySelector('#enrollment');
+const enrollmentSection = document.querySelector('#enrollment');
 const register = document.querySelector('#register');
 let organisation;
 // The sign-in words are the page's own, as it first loads.
@@ -170,7 +170,7 @@ const signIn = status.textContent;
 
 // What the page shows. Each takes the data it shows and nothing else, so every state can be drawn alone.
 function showFailure(code, where) {
-  // On an enrolment page nobody is signed in: an ended window means opening the link again.
+  // On an enrollment page nobody is signed in: an ended window means opening the link again.
   const name = family(code) === 'signed_out' && enrolling ? 'too_long' : family(code);
   const sentence = document.createElement('p'); sentence.textContent = REFUSALS[name](where);
   const details = document.createElement('details');
@@ -211,26 +211,37 @@ function showRequests(body, answer) {
   }
   list.append(box);
 }
-// Enrolment, one step at a time: register; then, once the request is open, confirm it; then done.
-function showEnrolment(step, where, confirmation) {
-  enrolment.hidden = false; login.hidden = true;
-  const text = enrolment.querySelector('p');
-  text.hidden = !['register', 'registered'].includes(step);
-  text.textContent = step === 'registered' ? WORDS.registered : WORDS.enrol(where);
-  register.hidden = !['register', 'registered'].includes(step);
-  if (step === 'registered') { register.textContent = WORDS.registerAnother; register.className = 'another'; }
-  if (step === 'confirm') {
-    enrolment.querySelector('h2').hidden = true;
-    const box = display(confirmation);
-    const button = document.createElement('button'); button.textContent = confirmation.rendered.action; button.className = 'confirm';
-    box.querySelector('.actions').append(button);
-    list.replaceChildren(box);
-    return button;
-  }
-  if (step === 'confirmed') { list.replaceChildren(); status.textContent = WORDS.confirmed; }
+// Enrollment, one step at a time: register a key, and another once one is registered; then, once the
+// request is open, confirm it; then done. Each step draws the enrollment section as that step has it:
+// its words and the register button, or neither.
+function enrollmentStep(words) {
+  enrollmentSection.hidden = false; login.hidden = true;
+  const text = enrollmentSection.querySelector('p');
+  text.hidden = register.hidden = words === null;
+  if (words !== null) text.textContent = words;
+}
+function showRegister(where) {
+  enrollmentStep(WORDS.enrol(where));
+}
+function showRegistered() {
+  enrollmentStep(WORDS.registered);
+  register.textContent = WORDS.registerAnother; register.className = 'another';
+}
+function showConfirm(confirmation) {
+  enrollmentStep(null);
+  enrollmentSection.querySelector('h2').hidden = true;
+  const box = display(confirmation);
+  const button = document.createElement('button'); button.textContent = confirmation.rendered.action;
+  box.querySelector('.actions').append(button);
+  list.replaceChildren(box);
+  return button;
+}
+function showConfirmed() {
+  enrollmentStep(null);
+  list.replaceChildren(); status.textContent = WORDS.confirmed;
 }
 
-async function refresh(answered) {
+async function refresh() {
   const response = await fetch('/browser/pending', {credentials: 'same-origin'});
   const body = await response.json();
   // The sign-in button is for a person who is not signed in, and only them.
@@ -270,10 +281,14 @@ login.onclick = () => run(async () => {
   const body = await post('/browser/login/finish', {id: options.id, assertion: assertion(credential), user_handle: encoded(credential.response.userHandle)});
   csrf = body.csrf; await refresh();
 });
-// Each ceremony takes fresh options: the service gives a browser two minutes for one.
-async function confirmationOptions() {
+// The enrollment's browser token and organisation, and its key's registration options.
+async function enrollmentOptions() {
   enrollment = await post('/browser/enrollment/options', {locator});
   organisation = enrollment.organisation;
+}
+// Each ceremony takes fresh options: the service gives a browser two minutes for one.
+async function confirmationOptions() {
+  await enrollmentOptions();
   return post('/browser/enrollment/confirmation/options', {locator, csrf: enrollment.csrf});
 }
 if (enrolling && locator) {
@@ -282,14 +297,14 @@ if (enrolling && locator) {
     let options;
     try { options = await confirmationOptions(); } catch (error) {
       if (error.message !== 'request_not_found') throw error;
-      showEnrolment('register', organisation); return;
+      showRegister(organisation); return;
     }
     confirmStep(options);
   });
 }
 // The key signs only the request on screen: if it changed since it was drawn, draw the new one and wait.
 function confirmStep(options) {
-  showEnrolment('confirm', organisation, {request: options.request, digest: options.digest, rendered: options.rendered}).onclick = () => run(async () => {
+  showConfirm({request: options.request, digest: options.digest, rendered: options.rendered}).onclick = () => run(async () => {
     const fresh = await confirmationOptions();
     if (fresh.digest !== options.digest) {
       // Said, and the person taken to the new request's heading: the old button they pressed is gone.
@@ -300,14 +315,13 @@ function confirmStep(options) {
     }
     const credential = await get(fresh);
     await post('/browser/enrollment/confirmation/finish', {locator, csrf: enrollment.csrf, id: fresh.id, assertion: assertion(credential)});
-    showEnrolment('confirmed', organisation);
+    showConfirmed();
   });
 }
 register.onclick = () => run(async () => {
-  enrollment = await post('/browser/enrollment/options', {locator});
-  organisation = enrollment.organisation;
+  await enrollmentOptions();
   const options = enrollment.public_key;
   const credential = await navigator.credentials.create({publicKey: {...options, challenge: bytes(options.challenge), user: {...options.user, id: bytes(options.user.id)}}});
   await post('/browser/enrollment/register', {locator, csrf: enrollment.csrf, registration: {id: encoded(credential.rawId), client_data_json: encoded(credential.response.clientDataJSON), attestation_object: encoded(credential.response.attestationObject)}, client_extension_results: credential.getClientExtensionResults()});
-  showEnrolment('registered', organisation);
+  showRegistered();
 });
