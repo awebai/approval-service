@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Alarm on real hardware-enrollment failure of a running awsign service.
+# Usage: enrollment_alarm.sh <https URL of /health/enrollment>
+# Exit 0: the service answered 200 and reports no metadata reload error.
+# Exit 1: anything else (no answer, non-200 such as 503, or reload_error).
+# The seven-day expiry warning is not an alarm: the intermediate CRL is valid
+# for seven days, so every fresh pin starts inside it (docs/deployment.md).
+set -uo pipefail
+url=${1:?usage: enrollment_alarm.sh <URL of /health/enrollment>}
+body=$(mktemp)
+trap 'rm -f "$body"' EXIT
+code=$(curl -sS --max-time 20 --proto '=https,http' -o "$body" -w '%{http_code}' "$url") || code=000
+if [ "$code" != 200 ]; then
+  printf 'enrollment not ready: HTTP %s from %s\n' "$code" "$url" >&2
+  head -c 2048 "$body" >&2 2>/dev/null && printf '\n' >&2
+  exit 1
+fi
+if ! reload_error=$(jq -r '.metadata.reload_error // empty' "$body" 2>/dev/null); then
+  printf 'enrollment health body from %s is not JSON\n' "$url" >&2
+  exit 1
+fi
+if [ -n "$reload_error" ]; then
+  printf 'metadata reload failed (%s) at %s; the previous pin serves until its own deadline\n' "$reload_error" "$url" >&2
+  exit 1
+fi
+printf 'enrollment ready: %s\n' "$(jq -c '.metadata | {sequence, valid_until, warning}' "$body")"
