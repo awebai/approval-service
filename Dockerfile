@@ -44,7 +44,7 @@ COPY --from=builder /app/.venv /app/.venv
 # that user before migrating and serving.
 RUN groupadd --gid 10001 awsign \
     && useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin awsign \
-    && install -d -o 10001 -g 10001 -m 0700 /var/lib/awsign \
+    && install -d -o awsign -g awsign -m 0700 /var/lib/awsign \
     && command -v setpriv
 COPY --chmod=0755 deploy/start.sh /usr/local/bin/awsign-start
 WORKDIR /home/awsign
@@ -54,7 +54,7 @@ EXPOSE 8030
 # metadata has expired (docs/deployment.md).
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
     CMD ["python", "-c", "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:'+os.environ['PORT']+'/health',timeout=4).close()"]
-# Each start drops to UID 10001, applies pending migrations as its own
+# Each start drops to the awsign user, applies pending migrations as its own
 # command, then serves on every interface at the platform's PORT. The serve
 # start installs the FIDO metadata pin packaged in this image into the disk
 # cache (docs/HOSTED.md section 6). Configuration is the AWSIGN_ environment;
