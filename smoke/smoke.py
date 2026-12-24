@@ -539,6 +539,9 @@ async def journey(stack: AsyncExitStack):
         "awsign",
         "-e",
         f"PORT={RENDER_PORT}",
+        # A platform that starts the image as root may give it root's home.
+        "-e",
+        "HOME=/root",
         *settings,
         "-v",
         f"{url_file}:/etc/secrets/awsign-database-url:ro",
@@ -614,6 +617,17 @@ async def journey(stack: AsyncExitStack):
     assert [line.split()[1] for line in owners.splitlines()] == ["10001:10001"] * 3, (
         owners
     )
+    # Started as root with root's HOME, the service still runs with its own.
+    home = docker(
+        "exec",
+        "-u",
+        "0",
+        f"{RUN}-awsign",
+        "sh",
+        "-c",
+        "tr '\\0' '\\n' < /proc/1/environ",
+    )
+    assert "HOME=/home/awsign" in home.splitlines(), "service HOME is not its own"
     starts = {"root-owned disk, root start": start_line(f"{RUN}-awsign")}
     assert " action=chown" in starts["root-owned disk, root start"], starts
 
