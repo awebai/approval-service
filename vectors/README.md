@@ -68,6 +68,26 @@ language tests. A content change adds a new version beside the old; it never
 replaces the old version. Multiple-version lookup is added when the first v2
 exists. Every refusing case pins its exact error code in both languages.
 
+One exception, before the first deploy: `enrollment.confirm@1` took question-style
+words in place, with protocol's ruling, because no deployed key holder pins it yet.
+The key holder's pin moves in the same release as the hash. Its frozen requests were
+moved by `scripts/migrate_enrollment_confirm_vectors.py`, which re-signs only what
+derives from the hash. `vectors/migrations/enrollment-confirm-v1.json` holds every old
+value it replaced, and `tests/test_vector_migration.py` proves nothing else changed.
+Three WebAuthn credential keys in these corpora had been generated at random and never
+kept, so their signatures could not be remade. Each was replaced by a derived test key,
+`ec.derive_private_key(n, SECP256R1())`, identified here by the first six bytes of its
+old public x coordinate:
+
+| Old key (x, first 6 bytes) | Now derived from n |
+|---|---|
+| `2cf63ca3688d` | 23 |
+| `b0f75f202bbf` | 29 |
+| `480f4d874c81` | 31 |
+
+`tests/receipts.py` `fixture()` now derives its keys from a seed, so the next corpus
+made with it can be re-signed.
+
 The service answers are closed schemas too: submit pins the locator/state and
 original D/deadline; poll pins pending, approved with a raw assertion/B/chain,
 denied, cancelled, expired, and approved after assertion erasure. The latter

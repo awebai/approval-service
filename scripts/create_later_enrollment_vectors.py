@@ -46,7 +46,7 @@ def commitment(purpose, value):
 
 
 w = fixture()
-w2 = fixture()
+w2 = fixture(seed=2)
 person = stable_id_from_did_key(did(person_key))
 requester = {"kind": "identity", "id": person, "key": did(person_key)}
 

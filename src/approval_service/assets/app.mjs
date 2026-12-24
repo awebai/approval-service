@@ -106,7 +106,6 @@ const WORDS = {
   enrol: organisation => `An approval key is a passkey or security key you use to approve changes in ${organisation}. Register one now; a second is a spare in case you lose the first.`,
   registered: 'Key registered. Register a second one if you have it. Then the person who sent you the link has to continue. Keep the link: you come back to it to confirm.',
   registerAnother: 'Register another key',
-  confirm: 'Confirm with your key',
   confirmed: 'Confirmed. The person who sent you the link has to activate your key before you can sign in with it.',
   technical: 'Technical details',
 };
@@ -212,7 +211,7 @@ function showEnrolment(step, where, confirmation) {
   if (step === 'confirm') {
     enrolment.querySelector('h2').hidden = true;
     const box = display(confirmation);
-    const button = document.createElement('button'); button.textContent = WORDS.confirm; button.className = 'confirm';
+    const button = document.createElement('button'); button.textContent = confirmation.rendered.action; button.className = 'confirm';
     box.querySelector('.actions').append(button);
     list.replaceChildren(box);
     return button;
@@ -279,7 +278,7 @@ if (enrolling && locator) {
 }
 // The key signs only the request on screen: if it changed since it was drawn, draw the new one and wait.
 function confirmStep(options) {
-  showEnrolment('confirm', organisation, {request: options.request, digest: options.digest, display: options.display}).onclick = () => run(async () => {
+  showEnrolment('confirm', organisation, {request: options.request, digest: options.digest, display: options.display, rendered: options.rendered}).onclick = () => run(async () => {
     const fresh = await confirmationOptions();
     if (fresh.digest !== options.digest) {
       // Said, and the person taken to the new request's heading: the old button they pressed is gone.

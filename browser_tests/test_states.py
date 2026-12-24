@@ -214,11 +214,16 @@ def test_the_enrolment_confirmation_button_follows_what_it_confirms(page):
         "Confirm with your key"
     ]
     article = page.locator("#requests article")
+    # The definition's own words: a question, what it does, then the button, then the facts.
+    assert (
+        text(page, "#requests h2") == "Confirm your approval keys for customer.example?"
+    )
     consequence = article.get_by_text(
-        item["display"]["consequence"], exact=True
+        "The keys you just registered become the keys you approve with in customer.example.",
+        exact=True,
     ).bounding_box()
     button = article.get_by_role("button", name="Confirm with your key").bounding_box()
-    rest = article.get_by_text("Exact act", exact=True).bounding_box()
+    rest = article.locator("dt", has_text="Organization").bounding_box()
     assert consequence["y"] < button["y"] < rest["y"]
 
     call(page, "p.showEnrolment('confirmed', args[0]);", "customer.example")
@@ -313,6 +318,7 @@ def test_a_request_changed_since_it_was_shown_is_shown_again_before_any_key_prom
             "request": item["request"],
             "digest": item["digest"],
             "display": item["display"],
+            "rendered": item["rendered"],
             "id": "x",
         }
         route.fulfill(json=body)
@@ -327,7 +333,8 @@ def test_a_request_changed_since_it_was_shown_is_shown_again_before_any_key_prom
     )
     page.goto(origin + "/enroll#link")
     page.get_by_role("button", name="Confirm with your key").click()
-    page.locator("pre", has_text="b" * 64).wait_for()
+    # The digest and the act sit under Technical details, closed.
+    page.locator("pre", has_text="b" * 64).wait_for(state="attached")
     # The new request is on screen, with its own button; the key was never asked.
     assert not answers
     assert page.evaluate("window.prompted === undefined")
@@ -343,7 +350,7 @@ def test_a_request_changed_since_it_was_shown_is_shown_again_before_any_key_prom
     )
     assert (
         json.loads(
-            page.locator("pre", has_text="expected_revision").first.inner_text()
+            page.locator("pre", has_text="expected_revision").first.text_content()
         )["expected_revision"]
         == (changed["request"]["act"]["expected_revision"])
     )

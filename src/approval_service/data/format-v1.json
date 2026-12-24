@@ -1975,8 +1975,19 @@
         }
       },
       "display": {
-        "heading": "Confirm this enrollment",
-        "consequence": "Bind these approval keys to this pending human ID.",
+        "values": {
+          "organization": {
+            "label": "Organization",
+            "from": "organisation"
+          }
+        },
+        "heading": "Confirm your approval keys for {organization}?",
+        "consequence": "The keys you just registered become the keys you approve with in {organization}.",
+        "action": "Confirm with your key",
+        "fields": [
+          "organization"
+        ],
+        "reference": "enrollment.confirm",
         "technical_fields": [
           "organisation",
           "target.person",
