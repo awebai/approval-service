@@ -159,7 +159,7 @@ def views(origin, page):
     yield "pending, fixed definition"
     page.evaluate(
         APPEND,
-        [owner_item("apps-govern-assign"), owner_item("activate-registration")],
+        [owner_item("revoke-registration"), owner_item("activate-registration")],
     )
     yield "two pending"
 
