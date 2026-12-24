@@ -38,8 +38,10 @@ class EnrollmentGrading:
     _cache_dir: Path | None = None
     _manifest_path: Path | None = None
     _reload_error: str | None = None
-    # (manifest digest, time.monotonic()) of the snapshot in use
+    # (manifest digest, time.monotonic()) of the snapshot in use, and of the
+    # last failed attempt since.
     _installed: tuple[bytes, float] | None = None
+    _failed: tuple[bytes, float] | None = None
 
     def __post_init__(self):
         if self.mode not in ("hardware", "passkey_only"):
@@ -104,13 +106,17 @@ class EnrollmentGrading:
         """
         if self.mode != "hardware" or self._manifest_path is None:
             return False
+        digest = None
         try:
             raw = self._manifest_bytes(self._manifest_path)
             digest = hashlib.sha256(raw).digest()
-            # The installed manifest is fetched again only after the interval,
-            # for fresh CRLs. A changed manifest at once.
+            # The same manifest is fetched again only after the interval: the
+            # installed one for fresh CRLs, a failed one because FIDO answers a
+            # repeated blob download with 429. A changed manifest at once.
             if _within_interval(self._installed, digest):
                 self._reload_error = None
+                return False
+            if _within_interval(self._failed, digest):
                 return False
             manifest = json.loads(raw)
             if not isinstance(manifest, dict):
@@ -118,10 +124,13 @@ class EnrollmentGrading:
             replacement = fetch_and_pin(self._cache_dir, manifest=manifest, now=now)
         except Exception:
             self._reload_error = "metadata_reload_failed"
+            if digest is not None:
+                self._failed = (digest, time.monotonic())
             raise
         self._snapshot = replacement
         self._reload_error = None
         self._installed = (digest, time.monotonic())
+        self._failed = None
         return True
 
     def check(self, response, *, expected_challenge, origin, rp_id, now=None):

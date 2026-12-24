@@ -86,6 +86,46 @@ def test_unchanged_manifest_refetches_crls_once_the_refresh_interval_passes(
     assert grading._reload_error is None
 
 
+def test_failed_manifest_is_retried_only_after_the_refresh_interval(
+    transport, tmp_path
+):
+    from approval_service.grading import CRL_REFRESH_SECONDS
+
+    vendor = Vendor()
+    config = manifest(transport, entries=[vendor.entry()])
+    path = tmp_path / "pin.json"
+    path.write_text(json.dumps(config))
+    grading = EnrollmentGrading.load(
+        mode="hardware", cache_dir=tmp_path / "cache", manifest_path=path, now=NOW
+    )
+    bad = renew(transport, config, [vendor.entry()])
+    bad["artifacts"]["blob"]["sha256"] = "0" * 64
+    path.write_text(json.dumps(bad))
+    with pytest.raises(ValueError):
+        grading.refresh(now=NOW)
+    count = len(transport[2])
+    # A failed manifest is not fetched again each minute (FIDO answers 429).
+    assert grading.refresh(now=NOW) is False
+    assert len(transport[2]) == count
+    assert (
+        grading.status(now=NOW)["metadata"]["reload_error"] == "metadata_reload_failed"
+    )
+    # After the interval the same manifest is tried once more.
+    grading._failed = (
+        grading._failed[0],
+        grading._failed[1] - CRL_REFRESH_SECONDS - 1,
+    )
+    with pytest.raises(ValueError):
+        grading.refresh(now=NOW)
+    assert len(transport[2]) > count
+    # A different manifest is tried at once.
+    count = len(transport[2])
+    path.write_text(json.dumps(renew(transport, config, [vendor.entry()])))
+    assert grading.refresh(now=NOW) is True
+    assert len(transport[2]) > count
+    assert "reload_error" not in grading.status(now=NOW)["metadata"]
+
+
 def test_bad_replacement_keeps_only_the_still_valid_old_snapshot(transport, tmp_path):
     vendor = Vendor()
     config = manifest(transport, entries=[vendor.entry()])
