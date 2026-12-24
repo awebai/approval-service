@@ -563,6 +563,11 @@ async def test_signed_http_enrollment_approval_and_foreign_organisation_fences(
             ]
             # An identity requester's admission verifies no team certificate: no "Asked by".
             assert [v["asked_by"] for v in response.json()["requests"]] == [None]
+            # One display shape: the rendered words, with no second copy of the definition's display.
+            assert ["display" in v for v in response.json()["requests"]] == [False]
+            assert (
+                response.json()["requests"][0]["rendered"]["action"] is None
+            )  # human.add waits for words
             options = await browser(
                 client,
                 "approval/options",

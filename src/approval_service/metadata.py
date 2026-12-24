@@ -107,7 +107,10 @@ class Snapshot:
                 if not _effective(report, now):
                     continue
                 scope = _withdrawal_scope(report)
-                if scope is None or hashlib.sha256(scope).digest() in certificate_hashes:
+                if (
+                    scope is None
+                    or hashlib.sha256(scope).digest() in certificate_hashes
+                ):
                     return True
         except (AttributeError, TypeError, ValueError) as exc:
             raise MetadataRefused("metadata_withdrawal_invalid") from exc

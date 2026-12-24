@@ -94,8 +94,9 @@ def check(response, challenge, snapshot):
     [
         pytest.param(case, id=case["format"])
         for case in json.loads(
-            (Path(__file__).parents[1] / "vectors" / "registration-profiles-v1.json")
-            .read_text()
+            (
+                Path(__file__).parents[1] / "vectors" / "registration-profiles-v1.json"
+            ).read_text()
         )["cases"]
     ],
 )

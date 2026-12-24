@@ -211,6 +211,7 @@ async def confirmed_person(
     options = await service.confirmation_options(started["locator"], browser["csrf"])
     # The page shows the definition's own words for what the key will sign.
     assert options["rendered"]["action"] == "Confirm with your key"
+    assert "display" not in options
     assert options["challenge"] == encode(
         hashlib.sha256(domain("request") + canonical(r)).digest()
     )

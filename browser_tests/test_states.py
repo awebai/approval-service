@@ -318,7 +318,6 @@ def test_a_request_changed_since_it_was_shown_is_shown_again_before_any_key_prom
         body = {
             "request": item["request"],
             "digest": item["digest"],
-            "display": item["display"],
             "rendered": item["rendered"],
             "id": "x",
         }

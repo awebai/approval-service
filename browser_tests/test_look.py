@@ -16,7 +16,7 @@ import pytest
 import uvicorn
 from playwright.sync_api import sync_playwright
 
-from approval_service.definitions import definition, render_display
+from approval_service.definitions import render_display
 from approval_service.grading import EnrollmentGrading
 from approval_service.http import create_app
 
@@ -74,7 +74,6 @@ def owner_item(case_id):
         "locator": case_id,
         "request": case["request"],
         "digest": "0" * 64,
-        "display": definition("owner_act.sign")["display"],
         "rendered": render_display(case["request"]),
     }
 
@@ -91,7 +90,6 @@ def fixed_item():
         "locator": "fixed",
         "request": case["request"],
         "digest": case["needs_human"]["digest"],
-        "display": definition("human.add")["display"],
         "rendered": render_display(case["request"]),
     }
 
@@ -131,7 +129,6 @@ def confirmation_item():
         "locator": "confirmation",
         "request": case["request"],
         "digest": case["expected_digest"],
-        "display": definition("enrollment.confirm")["display"],
         "rendered": render_display(case["request"]),
     }
 

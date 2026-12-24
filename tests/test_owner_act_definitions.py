@@ -224,3 +224,45 @@ def test_a_set_reads_its_count_and_installations_from_the_checked_act():
         r["act"]["target"]["facts"]["binding_count"] = wrong
         with pytest.raises(Refused, match="definition_invalid"):
             render_display(r)
+
+
+def _vector_request(name, case_id):
+    cases = json.loads((Path(__file__).parents[1] / "vectors" / name).read_text())[
+        "cases"
+    ]
+    return next(c for c in cases if c["id"] == case_id)["request"]
+
+
+@pytest.mark.parametrize(
+    ("name", "case_id", "worded"),
+    [
+        ("enforcer-requester-v1.json", "presentation-exact-caller", False),
+        ("root-agent-v1.json", "holder-issue-two-teams", False),
+        ("enforcer-requester-v1.json", "creation-is-not-effect", True),
+        ("owner-act-definitions-v1.json", "designate-human-reader", True),
+    ],
+)
+def test_every_definition_renders_one_shape(name, case_id, worded):
+    """The page reads one shape. A definition whose words wait for a decision gives its
+    fixed heading and consequence, no action words, no facts, and its id as reference."""
+    request = _vector_request(name, case_id)
+    rendered = render_display(request)
+    assert {
+        "heading",
+        "consequence",
+        "action",
+        "fields",
+        "reference",
+        "technical_fields",
+    } <= set(rendered)
+    if worded:
+        return
+    fixed = definition(request["definition"]["id"])["display"]
+    assert rendered == {
+        "heading": fixed["heading"],
+        "consequence": fixed["consequence"],
+        "action": None,
+        "fields": [],
+        "reference": request["definition"]["id"],
+        "technical_fields": fixed["technical_fields"],
+    }
