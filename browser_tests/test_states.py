@@ -332,6 +332,15 @@ def test_a_request_changed_since_it_was_shown_is_shown_again_before_any_key_prom
     assert not answers
     assert page.evaluate("window.prompted === undefined")
     assert page.get_by_role("button", name="Confirm with your key").count() == 1
+    # Said, where a screen reader hears it, and focus on the new request's heading.
+    assert (
+        text(page, "#outcome")
+        == "This request changed while you were reading it. Nothing was confirmed. Read it again before you confirm."
+    )
+    assert page.locator("#outcome").get_attribute("role") == "status"
+    assert page.evaluate(
+        "document.activeElement === document.querySelector('#requests h2')"
+    )
     assert (
         json.loads(
             page.locator("pre", has_text="expected_revision").first.inner_text()

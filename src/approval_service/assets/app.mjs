@@ -102,6 +102,7 @@ const WORDS = {
   count: (at, of) => `${at} of ${of}`,
   approved: heading => `Approved: ${heading.replace(/\?$/, '')}.`,
   canceled: 'Canceled. Nothing was changed.',
+  changed: 'This request changed while you were reading it. Nothing was confirmed. Read it again before you confirm.',
   enrol: organisation => `An approval key is a passkey or security key you use to approve changes in ${organisation}. Register one now; a second is a spare in case you lose the first.`,
   registered: 'Key registered. Register a second one if you have it. Then the person who sent you the link has to continue. Keep the link: you come back to it to confirm.',
   registerAnother: 'Register another key',
@@ -280,7 +281,13 @@ if (enrolling && locator) {
 function confirmStep(options) {
   showEnrolment('confirm', organisation, {request: options.request, digest: options.digest, display: options.display}).onclick = () => run(async () => {
     const fresh = await confirmationOptions();
-    if (fresh.digest !== options.digest) { confirmStep(fresh); return; }
+    if (fresh.digest !== options.digest) {
+      // Said, and the person taken to the new request's heading: the old button they pressed is gone.
+      confirmStep(fresh);
+      outcome.textContent = WORDS.changed; outcome.hidden = false;
+      const heading = list.querySelector('h2'); heading.tabIndex = -1; heading.focus();
+      return;
+    }
     const credential = await get(fresh);
     await post('/browser/enrollment/confirmation/finish', {locator, csrf: enrollment.csrf, id: fresh.id, assertion: assertion(credential)});
     showEnrolment('confirmed', organisation);
