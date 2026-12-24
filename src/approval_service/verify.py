@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 import cbor2
 from awid.did import public_key_from_did
+from awid.team_ids import build_team_id, parse_team_id
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
@@ -37,6 +38,20 @@ class Refused(ValueError):
     def __init__(self, code):
         self.code = code
         super().__init__(code)
+
+
+def check_team_id(team_id, organisation, *, noncanonical, other_organisation):
+    """The team ID's (domain, name), refused with the caller's code for each fault.
+
+    Not canonical is refused as noncanonical; another organisation's team as
+    other_organisation.
+    """
+    domain, name = parse_team_id(team_id)
+    if build_team_id(domain, name) != team_id:
+        raise Refused(noncanonical)
+    if domain != organisation:
+        raise Refused(other_organisation)
+    return domain, name
 
 
 @dataclass(frozen=True)
