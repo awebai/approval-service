@@ -7,17 +7,24 @@ import json
 from pathlib import Path
 
 import pytest
+from test_gate import gate
 
 from approval_service.canonical import parse
 from approval_service.definitions import check_definition, definition, render_display
 from approval_service.encoding import decode
-from approval_service.gate import Gate, Policy
+from approval_service.gate import ACTIONS, Policy
 from approval_service.verify import Refused
 
 CASES = json.loads(
     (Path(__file__).parents[1] / "vectors/owner-act-definitions-v1.json").read_text()
 )["cases"]
 ACCEPTED = [c for c in CASES if c["accept"]]
+ENFORCER = json.loads(
+    (Path(__file__).parents[1] / "vectors/enforcer-requester-v1.json").read_text()
+)["cases"]
+ROOT_AGENT = json.loads(
+    (Path(__file__).parents[1] / "vectors/root-agent-v1.json").read_text()
+)["cases"]
 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda c: c["id"])
@@ -105,15 +112,7 @@ def test_an_unchecked_act_is_never_rendered():
 
 
 def test_an_enrolment_confirmation_reads_as_a_question_about_your_keys():
-    r = next(
-        c
-        for c in json.loads(
-            (
-                Path(__file__).parents[1] / "vectors/enforcer-requester-v1.json"
-            ).read_text()
-        )["cases"]
-        if c["id"] == "creation-is-not-effect"
-    )["request"]
+    r = next(c for c in ENFORCER if c["id"] == "creation-is-not-effect")["request"]
     shown = render_display(r)
     assert shown["heading"] == "Confirm your approval keys for customer.example?"
     assert shown["consequence"] == (
@@ -123,54 +122,38 @@ def test_an_enrolment_confirmation_reads_as_a_question_about_your_keys():
     assert shown["fields"] == [{"label": "Organization", "value": "customer.example"}]
 
 
-ACTIONS = {
-    "owner_act.sign": "team.owner_act.sign",
-    "human.add": "organisation.human.add",
-}
+# The gate's own mapping, read from definition to configured action.
+ACTION_FOR = {definition: action for action, definition in ACTIONS.items()}
 
 
-def gate_for(request, level):
+def policy(require):
     section = {"service": "https://awsign.example"}
-    if level is not None:
-        section["require"] = {ACTIONS[request["definition"]["id"]]: level}
-    return Gate(
-        Policy.from_section(section),
-        organisation=request["organisation"],
-        audience=request["enforcer"]["audience"],
-    )
+    if require:
+        section["require"] = require
+    return Policy.from_section(section)
 
 
 def test_the_gate_proceeds_unconfigured_and_asks_a_person_when_configured():
     request = ACCEPTED[0]["request"]
-    action = ACTIONS[request["definition"]["id"]]
-    assert gate_for(request, None).evaluate(action, request=request) is None
-    status, packet = gate_for(request, "passkey").evaluate(action, request=request)
+    action = ACTION_FOR[request["definition"]["id"]]
+    assert gate(policy({}), request=request).evaluate(action, request=request) is None
+    status, packet = gate(policy({action: "passkey"}), request=request).evaluate(
+        action, request=request
+    )
     assert status == 428 and packet["status"] == "needs_human"
     assert parse(decode(packet["request_bytes"])) == request
 
 
 def test_the_gate_refuses_one_action_for_another_act():
     owner = ACCEPTED[0]["request"]
-    human = json.loads(
-        (Path(__file__).parents[1] / "vectors/enforcer-requester-v1.json").read_text()
-    )["cases"][0]["request"]
-    policy = Policy.from_section(
-        {
-            "service": "https://awsign.example",
-            "require": {action: "passkey" for action in ACTIONS.values()},
-        }
-    )
+    human = ENFORCER[0]["request"]
+    every = policy({action: "passkey" for action in ACTIONS})
     for request, action in (
         (owner, "organisation.human.add"),
         (human, "team.owner_act.sign"),
     ):
-        gate = Gate(
-            policy,
-            organisation=request["organisation"],
-            audience=request["enforcer"]["audience"],
-        )
         with pytest.raises(Refused, match="approval_act_mismatch"):
-            gate.evaluate(action, request=request)
+            gate(every, request=request).evaluate(action, request=request)
 
 
 def test_a_production_reads_as_the_app_writing_not_the_team_sending():
@@ -219,26 +202,20 @@ def test_a_set_reads_its_count_and_installations_from_the_checked_act():
             render_display(r)
 
 
-def _vector_request(name, case_id):
-    cases = json.loads((Path(__file__).parents[1] / "vectors" / name).read_text())[
-        "cases"
-    ]
-    return next(c for c in cases if c["id"] == case_id)["request"]
-
-
 @pytest.mark.parametrize(
-    ("name", "case_id", "worded"),
+    ("cases", "case_id", "worded"),
     [
-        ("enforcer-requester-v1.json", "presentation-exact-caller", False),
-        ("root-agent-v1.json", "holder-issue-two-teams", False),
-        ("enforcer-requester-v1.json", "creation-is-not-effect", True),
-        ("owner-act-definitions-v1.json", "designate-human-reader", True),
+        (ENFORCER, "presentation-exact-caller", False),
+        (ROOT_AGENT, "holder-issue-two-teams", False),
+        (ENFORCER, "creation-is-not-effect", True),
+        (CASES, "designate-human-reader", True),
     ],
+    ids=["human.add", "agent.root.authorize", "enrollment.confirm", "owner_act.sign"],
 )
-def test_every_definition_renders_one_shape(name, case_id, worded):
+def test_every_definition_renders_one_shape(cases, case_id, worded):
     """The page reads one shape. A definition whose words wait for a decision gives its
     fixed heading and consequence, no action words, no facts, and its id as reference."""
-    request = _vector_request(name, case_id)
+    request = next(c for c in cases if c["id"] == case_id)["request"]
     rendered = render_display(request)
     assert {
         "heading",

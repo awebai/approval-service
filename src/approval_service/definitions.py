@@ -6,11 +6,11 @@ import re
 from urllib.parse import urlsplit
 
 from awid.did import public_key_from_did, validate_stable_id
-from awid.team_ids import build_team_id, parse_team_id
+from awid.team_ids import parse_team_id
 from jsonschema import ValidationError
 
 from .canonical import canonical
-from .verify import Refused
+from .verify import Refused, check_team_id
 from .wire import SCHEMA, WireValidator, validate
 
 
@@ -55,19 +55,20 @@ def check_definition(request):
             if target["teams"] != sorted(target["teams"]):
                 raise ValueError("teams must be sorted")
             for team in target["teams"]:
-                domain, name = parse_team_id(team)
-                if build_team_id(domain, name) != team:
-                    raise ValueError("noncanonical team ID")
-                if domain != request["organisation"]:
-                    raise Refused("root_team_organisation_mismatch")
+                check_team_id(
+                    team,
+                    request["organisation"],
+                    noncanonical="definition_invalid",
+                    other_organisation="root_team_organisation_mismatch",
+                )
         if value["id"] == "owner_act.sign":
             # The words name the team "at" the organisation that gates the act.
-            team = request["act"]["target"]["team_id"]
-            domain, name = parse_team_id(team)
-            if build_team_id(domain, name) != team:
-                raise ValueError("noncanonical team ID")
-            if domain != request["organisation"]:
-                raise Refused("team_organisation_mismatch")
+            check_team_id(
+                request["act"]["target"]["team_id"],
+                request["organisation"],
+                noncanonical="definition_invalid",
+                other_organisation="team_organisation_mismatch",
+            )
             facts = request["act"]["target"]["facts"]
             # owner-act.md: a set's installations are distinct and ascending.
             if "installation_ids" in facts:
@@ -100,7 +101,7 @@ def _value(spec, request):
     if not isinstance(value, str):
         raise TypeError("display value must be a string")
     if part == "team_name":
-        value = value.split(":", 1)[0]
+        _domain, value = parse_team_id(value)
     elif part == "host":
         value = urlsplit(value).netloc
     elif part is not None:

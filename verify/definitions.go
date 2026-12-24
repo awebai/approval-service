@@ -93,29 +93,33 @@ func CheckDefinition(request map[string]any) error {
 			return refuse("definition_invalid")
 		}
 		for _, item := range teams {
-			team := item.(string)
-			domain, name, err := awid.ParseTeamID(team)
-			if err != nil || awid.BuildTeamID(domain, name) != team {
-				return refuse("definition_invalid")
-			}
-			if domain != text(request, "organisation") {
-				return refuse("root_team_organisation_mismatch")
+			if e := checkTeamID(item.(string), text(request, "organisation"), "root_team_organisation_mismatch"); e != nil {
+				return e
 			}
 		}
 	}
 	if id == "owner_act.sign" {
 		team := text(object(object(request, "act"), "target"), "team_id")
-		domain, name, err := awid.ParseTeamID(team)
-		if err != nil || awid.BuildTeamID(domain, name) != team {
-			return refuse("definition_invalid")
-		}
-		if domain != text(request, "organisation") {
-			return refuse("team_organisation_mismatch")
+		if e := checkTeamID(team, text(request, "organisation"), "team_organisation_mismatch"); e != nil {
+			return e
 		}
 		// owner-act.md: a set's installations are distinct and ascending.
 		if ids, ok := object(object(object(request, "act"), "target"), "facts")["installation_ids"].([]any); ok && !ascending(ids) {
 			return refuse("definition_invalid")
 		}
+	}
+	return nil
+}
+
+// checkTeamID refuses a team ID that is not canonical (definition_invalid), or
+// not of organisation (otherOrganisation), as Python's check_team_id.
+func checkTeamID(team, organisation, otherOrganisation string) error {
+	domain, name, err := awid.ParseTeamID(team)
+	if err != nil || awid.BuildTeamID(domain, name) != team {
+		return refuse("definition_invalid")
+	}
+	if domain != organisation {
+		return refuse(otherOrganisation)
 	}
 	return nil
 }
