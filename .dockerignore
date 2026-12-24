@@ -1,0 +1,13 @@
+# The Dockerfile copies explicit paths; these keep a checkout's local files out.
+**/.env
+**/.env.*
+**/.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.ruff_cache
+**/.DS_Store
+**/*.pem
+**/*.key
+**/.aw
+.git

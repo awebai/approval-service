@@ -3,8 +3,9 @@
 Exact human approval using enrolled keys. The service holds no organisation
 private keys and performs no application effects. Enforcers verify receipts
 under their own rules. Implementation follows the approved architecture and
-approval protocol. The hosted origin is `https://awsign.com` and its WebAuthn
-RP ID is `awsign.com`. The repository remains `awebai/approval-service`.
+approval protocol. The hosted origin and its WebAuthn RP ID are deployment
+settings, decided once ([docs/HOSTED.md](docs/HOSTED.md)). The repository
+remains `awebai/approval-service`.
 
 Any origin/RP change after enrollment requires reenrollment.
 
@@ -114,9 +115,9 @@ cache and refresh responsibilities are in [deployment notes](docs/deployment.md)
 ## Running the service
 
 Set `AWSIGN_DATABASE_URL` to the service's PostgreSQL database, then run
-`uv run awsign migrate` explicitly. `uv run awsign serve` opens one bounded
-async pgdbm pool and listens on loopback port 8030 behind the configured HTTPS
-origin. It never applies migrations at server startup. `/` signs in using a
+`uv run awsign migrate` explicitly. With `AWSIGN_ORIGIN` and `AWSIGN_RP_ID`
+set, `uv run awsign serve` opens one bounded async pgdbm pool and listens on
+loopback port 8030 behind that HTTPS origin. It never applies migrations at server startup. `/` signs in using a
 discoverable enrolled key; `/enroll#<locator>` is the first enrollment page
 opened from the issuer's page or command. Arrival grants no authenticated
 session. Registration, confirmation of the issuer-signed binding, and observed

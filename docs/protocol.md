@@ -4,8 +4,8 @@ This protocol keeps independently checkable human approval separate from
 organisation keys and application permission. Closed wire layouts, domains,
 key limits and the shared Python/Go cases live in `format-v1.json` and `vectors/`.
 
-The hosted service is **awsign** at `https://awsign.com`, with WebAuthn RP ID
-`awsign.com`. The repository is `awebai/approval-service`. Moving an established
+The hosted service is **awsign**, at one HTTPS origin whose host is its
+WebAuthn RP ID, both deployment settings. The repository is `awebai/approval-service`. Moving an established
 enrollment to a different origin or RP requires reenrollment; changing
 configuration or redirecting does not migrate a binding.
 
