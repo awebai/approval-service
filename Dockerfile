@@ -39,8 +39,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 COPY --from=builder /app/.venv /app/.venv
 
 # A fixed UID, so a mounted metadata disk and secret files can be owned by
-# the service user alone. The container starts as root only to hand the
-# disk's mount point to that user (deploy/start.sh), then drops to it.
+# the service user alone. No USER: deploy/start.sh starts as whoever the
+# platform runs, makes the disk usable (as root, only if needed) and becomes
+# that user before migrating and serving.
 RUN groupadd --gid 10001 awsign \
     && useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin awsign \
     && install -d -o 10001 -g 10001 -m 0700 /var/lib/awsign \

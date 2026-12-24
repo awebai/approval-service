@@ -26,12 +26,20 @@ One Render **web service**, image-backed:
 | Disk | `awsign-metadata`, mounted at `/var/lib/awsign`, 1 GB ([section 6](#6-hardware-grading-and-the-metadata-disk)) |
 | Custom domain | `<awsign-host>` ([section 2](#2-the-address)) |
 
-The image's command is `awsign-start` (`deploy/start.sh`). It runs as root
-for one command, `chown 10001:10001 /var/lib/awsign`, because a Render disk
-mounts root-owned over the directory the image made; then it becomes UID and
-GID 10001 (with group 1000, the group of Render's secret files) with no
-capabilities and no way back, and runs `awsign migrate && exec awsign serve
---bind 0.0.0.0 --port "$PORT"`. Nothing else ever runs as root. Every start
+The image's command is `awsign-start` (`deploy/start.sh`). It first logs one
+line, `awsign-start: uid=… gid=… groups=… disk=<owner>:<group> <mode>
+action=…`, stating what Render gave it and what it did:
+
+- `action=none`: the disk is already writable by the service user;
+- `action=chown`: it started as root and the disk was not: it ran one
+  command as root, `chown 10001:10001 /var/lib/awsign` (the mount point only);
+- `action=unwritable`: it did not start as root and cannot write the disk. It
+  still serves; hardware enrolment stays paused (`/health/enrollment` 503).
+
+Started as root, it then becomes UID and GID 10001, with group 1000 (the
+group of Render's secret files), no capabilities and no way back; started as
+10001 it stays so. Then `awsign migrate && exec awsign serve --bind 0.0.0.0
+--port "$PORT"`. Nothing else ever runs as root. Every start
 applies pending migrations first, as its own command, and the server then
 refuses to start on any schema but the current one. A migration that fails stops the start; the previous deploy keeps
 serving only if Render has not yet stopped it, so read section 8's warning
@@ -253,7 +261,10 @@ is not made yet. The service is not called up until this line names both.**
 4. The web service with the settings above, from the release image by digest
    (the package made public first, [section 8](#8-the-release-to-deploy)),
    created with its disk: a Render disk is created with its service. Its first
-   start migrates and serves: `/health` 200. If the secret file is missing or
+   start migrates and serves: `/health` 200. Read the `awsign-start:` line in
+   its log and record it with the deploy: it is what Render actually does
+   with the image's user and the disk (section 1). `action=unwritable` means
+   the metadata cannot install: stop and report. If the secret file is missing or
    not readable by the service's user (UID 10001), the start refuses with
    `AWSIGN_DATABASE_URL_FILE cannot be read` in the log: fix the file, never
    the user.
@@ -276,7 +287,7 @@ Each of these must hold before the service is called up.
 - **The service user owns the disk.** `/health/enrollment` answering 200 with
   `metadata.sequence` equal to the packaged pin's `minimum_sequence` proves the process,
   as UID 10001, wrote the disk (section 6). A 503 with a logged
-  `metadata load failed (PermissionError)` means it could not: stop and
+  `metadata load failed (PermissionError)`, or an `action=unwritable` start line, means it could not: stop and
   report. Never run the service as root, and never switch to `passkey_only`
   to get past it.
 - **Client address.** Set `AWSIGN_REQUESTS_PER_IP_PER_MINUTE` to `5` and

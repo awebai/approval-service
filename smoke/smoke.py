@@ -113,6 +113,34 @@ def docker(*args, check=True, capture=True):
     return result.stdout.strip()
 
 
+PROBE = """
+import sys, urllib.error, urllib.request
+try:
+    print(urllib.request.urlopen(sys.argv[1], timeout=4).status)
+except urllib.error.HTTPError as error:
+    print(error.code)
+"""
+
+
+def local_status(container, path):
+    """An HTTP status read inside a service container, without its proxy."""
+    return docker(
+        "exec",
+        container,
+        "python",
+        "-c",
+        PROBE,
+        f"http://127.0.0.1:{RENDER_PORT}{path}",
+        check=False,
+    )
+
+
+def start_line(container):
+    """The start script's one line: what the platform gave it, what it did."""
+    lines = docker("logs", container).splitlines()
+    return next(line for line in lines if line.startswith("awsign-start: "))
+
+
 def own(kind, name):
     owned.append((kind, name))
     return name
@@ -586,6 +614,53 @@ async def journey(stack: AsyncExitStack):
     assert [line.split()[1] for line in owners.splitlines()] == ["10001:10001"] * 3, (
         owners
     )
+    starts = {"root-owned disk, root start": start_line(f"{RUN}-awsign")}
+    assert " action=chown" in starts["root-owned disk, root start"], starts
+
+    # The start on the two other disks a platform may hand it (deploy/start.sh):
+    # one already writable by the service user; one it cannot write, when the
+    # platform starts the image as 10001. Both must serve.
+    async def side_case(label, nocopy, user):
+        volume = own("volume", f"{RUN}-disk-{label}")
+        docker("volume", "create", volume)
+        name = own("container", f"{RUN}-awsign-{label}")
+        docker(
+            "run",
+            "-d",
+            "--name",
+            name,
+            "--network",
+            f"{RUN}-internal",
+            "-e",
+            f"PORT={RENDER_PORT}",
+            *settings,
+            "-v",
+            f"{url_file}:/etc/secrets/awsign-database-url:ro",
+            "--mount",
+            f"type=volume,src={volume},dst={mount}"
+            + (",volume-nocopy" if nocopy else ""),
+            *user,
+            image,
+        )
+
+        async def up():
+            return await asyncio.to_thread(local_status, name, "/health") == "200"
+
+        await wait_for(up, f"awsign ({label})")
+        return name, await asyncio.to_thread(local_status, name, "/health/enrollment")
+
+    name, enrolment = await side_case("writable", nocopy=False, user=())
+    starts["writable disk, root start"] = start_line(name)
+    assert " action=none" in starts["writable disk, root start"], starts
+    assert enrolment == "503", enrolment
+    name, enrolment = await side_case(
+        "unwritable", nocopy=True, user=("--user", "10001:10001")
+    )
+    starts["root-owned disk, start as 10001"] = start_line(name)
+    assert " action=unwritable" in starts["root-owned disk, start as 10001"], starts
+    assert enrolment == "503", enrolment
+    log(f"starts: {json.dumps(starts)}")
+    (ARTIFACTS / "starts.json").write_text(json.dumps(starts, indent=2))
     signed = Signed(client, origin)
     empty = {"team_certificate": None, "id_chain": []}
 

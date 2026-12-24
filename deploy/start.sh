@@ -1,12 +1,30 @@
 #!/bin/sh
-# The image's start. Root does one thing: give the metadata disk's mount point
-# to the service user, because a Render disk mounts root-owned over the
-# directory the image created. Then the process becomes UID/GID 10001 for good,
-# with no capabilities and no way back, before migrating and serving.
-# Supplementary group 1000 is the group Render gives its secret files (0640
-# root:1000), so the database URL file stays readable.
+# The image's start. The service runs as UID/GID 10001. The metadata disk is
+# mounted at /var/lib/awsign by the platform, owned as the platform decides:
+# this script states what it found, and makes the disk usable only by the one
+# act that needs root, before migrating and serving. It never stops the
+# start over the disk: unusable metadata leaves hardware enrolment paused
+# (/health/enrollment 503) while passkeys, sign-in and approvals work.
 set -eu
-chown 10001:10001 /var/lib/awsign
-exec setpriv --reuid=10001 --regid=10001 --groups=1000 \
-  --inh-caps=-all --bounding-set=-all --no-new-privs \
-  sh -c 'awsign migrate && exec awsign serve --bind 0.0.0.0 --port "$PORT"'
+disk=/var/lib/awsign
+serve='awsign migrate && exec awsign serve --bind 0.0.0.0 --port "$PORT"'
+uid=$(id -u)
+found="uid=$uid gid=$(id -g) groups=$(id -G | tr ' ' ,) disk=$(stat -c '%u:%g %a' "$disk")"
+if [ "$uid" -eq 0 ]; then
+  # As the service user, with group 1000: the group Render gives secret files.
+  as_service="setpriv --reuid=10001 --regid=10001 --groups=1000 --inh-caps=-all --bounding-set=-all --no-new-privs"
+  if $as_service sh -c 'test -w "$1" && test -x "$1"' check "$disk"; then
+    echo "awsign-start: $found action=none"
+  else
+    # The one act as root: the mount point, not what is under it.
+    chown 10001:10001 "$disk"
+    echo "awsign-start: $found action=chown"
+  fi
+  exec $as_service sh -c "$serve"
+fi
+if test -w "$disk" && test -x "$disk"; then
+  echo "awsign-start: $found action=none"
+else
+  echo "awsign-start: $found action=unwritable: uid $uid cannot write $disk; hardware enrolment stays paused (/health/enrollment 503)"
+fi
+exec setpriv --no-new-privs sh -c "$serve"
