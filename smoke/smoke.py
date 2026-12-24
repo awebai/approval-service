@@ -265,11 +265,14 @@ class Screens:
 
 
 async def status_after(page, button):
+    """Click, then wait for the page to change #status."""
     before = await page.locator("#status").text_content()
     await page.locator(button).click()
-    async with asyncio.timeout(TIMEOUT):
-        while (await page.locator("#status").text_content()) == before:
-            await asyncio.sleep(0.2)
+    await page.wait_for_function(
+        "before => document.querySelector('#status').textContent !== before",
+        arg=before,
+        timeout=TIMEOUT * 1000,
+    )
 
 
 async def failure_after(page, button=None):
