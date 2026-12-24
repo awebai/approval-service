@@ -752,6 +752,10 @@ async def journey(stack: AsyncExitStack):
     await page.goto(origin + "/")
     await status_after(page, "#login")
     await page.get_by_role("button", name="Approve").wait_for(timeout=TIMEOUT * 1000)
+    # A signed-in person is not offered sign-in again.
+    assert await page.locator("#login").is_hidden(), (
+        "sign-in button shown when signed in"
+    )
     await screens.keep("approval-pending")
     await page.get_by_role("button", name="Approve").click()
     await page.get_by_role("button", name="Approve").wait_for(
