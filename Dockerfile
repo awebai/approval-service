@@ -33,15 +33,19 @@ LABEL org.opencontainers.image.revision=$SOURCE_COMMIT \
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH=/app/.venv/bin:$PATH \
+    HOME=/home/awsign \
     PORT=8030
 
 COPY --from=builder /app/.venv /app/.venv
 
 # A fixed UID, so a mounted metadata disk and secret files can be owned by
-# the service user alone.
+# the service user alone. The container starts as root only to hand the
+# disk's mount point to that user (deploy/start.sh), then drops to it.
 RUN groupadd --gid 10001 awsign \
-    && useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin awsign
-USER 10001:10001
+    && useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin awsign \
+    && install -d -o 10001 -g 10001 -m 0700 /var/lib/awsign \
+    && command -v setpriv
+COPY --chmod=0755 deploy/start.sh /usr/local/bin/awsign-start
 WORKDIR /home/awsign
 
 EXPOSE 8030
@@ -49,7 +53,9 @@ EXPOSE 8030
 # metadata has expired (docs/deployment.md).
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
     CMD ["python", "-c", "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:'+os.environ['PORT']+'/health',timeout=4).close()"]
-# Each start applies pending migrations first, as its own command, then
-# serves on every interface at the platform's PORT. Configuration is the
-# AWSIGN_ environment (docs/HOSTED.md); no address is built in.
-CMD ["sh", "-c", "awsign migrate && exec awsign serve --bind 0.0.0.0 --port \"$PORT\""]
+# Each start drops to UID 10001, applies pending migrations as its own
+# command, then serves on every interface at the platform's PORT. The serve
+# start installs the FIDO metadata pin packaged in this image into the disk
+# cache (docs/HOSTED.md section 6). Configuration is the AWSIGN_ environment;
+# no address is built in.
+CMD ["awsign-start"]

@@ -26,10 +26,14 @@ One Render **web service**, image-backed:
 | Disk | `awsign-metadata`, mounted at `/var/lib/awsign`, 1 GB ([section 6](#6-hardware-grading-and-the-metadata-disk)) |
 | Custom domain | `<awsign-host>` ([section 2](#2-the-address)) |
 
-The image's command is `awsign migrate && exec awsign serve --bind 0.0.0.0
---port "$PORT"`. Every start applies pending migrations first, as its own
-command, and the server then refuses to start on any schema but the current
-one. A migration that fails stops the start; the previous deploy keeps
+The image's command is `awsign-start` (`deploy/start.sh`). It runs as root
+for one command, `chown 10001:10001 /var/lib/awsign`, because a Render disk
+mounts root-owned over the directory the image made; then it becomes UID and
+GID 10001 (with group 1000, the group of Render's secret files) with no
+capabilities and no way back, and runs `awsign migrate && exec awsign serve
+--bind 0.0.0.0 --port "$PORT"`. Nothing else ever runs as root. Every start
+applies pending migrations first, as its own command, and the server then
+refuses to start on any schema but the current one. A migration that fails stops the start; the previous deploy keeps
 serving only if Render has not yet stopped it, so read section 8's warning
 about disks.
 
@@ -54,12 +58,19 @@ service refuses to start without both, so no address is built into the image.
 
 | Host | Serves | DNS record |
 | --- | --- | --- |
-| `<awsign-host>` | The approval pages, the requester API (`/v1/*`), `/health` | `CNAME` (or the apex records Render's custom-domain page gives) to the service's `onrender.com` host |
+| `<awsign-host>` | The approval pages, the requester API (`/v1/*`), `/health` | at Porkbun, where both candidate domains are: for a subdomain a `CNAME` to the service's `onrender.com` host; for an apex an `ALIAS` to it, or the `A` record Render's custom-domain page gives |
+
+For an apex host Render also adds `www.<awsign-host>` as a redirect entry. It
+stays unverified until it has its own record: add a `www` `CNAME` to the
+`onrender.com` host, or delete that entry in Render.
 
 ## 3. Database
 
-One Render PostgreSQL instance, `awsign-db`, database `awsign`, in Virginia,
-with point-in-time recovery. Use the instance's own role; nothing else to
+One Render PostgreSQL instance, `awsign-db`, database `awsign`, in Virginia:
+plan `basic_256mb` (as Secrets and Logs), PostgreSQL 17, 5 GB, with
+point-in-time recovery. **External access: none** (an empty IP allow list),
+set when the database is created: otherwise Render opens a new database to
+the internet. The service reaches it by its internal URL. Use the instance's own role; nothing else to
 create. The service keeps its tables in schema `awsign` (the default of
 `AWSIGN_DATABASE_SCHEMA`), created by the first `awsign migrate`.
 
@@ -82,7 +93,6 @@ Environment values, exactly as `render.yaml` lists them. Set nothing else.
 | `AWSIGN_DATABASE_URL_FILE` | `/etc/secrets/awsign-database-url` | fixed path |
 | `AWID_REGISTRY_URL` | `https://api.awdid.org` | fixed: the registry the new product's organisations are registered at; read with no credential |
 | `AWSIGN_GRADING` | `hardware` | fixed ([section 6](#6-hardware-grading-and-the-metadata-disk)) |
-| `AWSIGN_MDS_MANIFEST` | `/var/lib/awsign/mds-pin-v1.json` | fixed path on the disk |
 | `AWSIGN_MDS_CACHE` | `/var/lib/awsign/mds` | fixed path on the disk |
 | `AWSIGN_TRUSTED_PROXY_IPS` | `10.0.0.0/8` and Cloudflare's published ranges, the list in `render.yaml` | fixed ([section 5](#5-client-addresses-behind-renders-proxy)) |
 
@@ -128,8 +138,9 @@ because the peer is always Render's balancer; an empty value does the same.
 
 Limits: a request sent from inside Cloudflare (a Worker) has only trusted
 entries to its right and is keyed on its leftmost entry, which it chose; and
-an IPv6 caller can rotate addresses within its prefix. Both only multiply that
-caller's budget; the per-requester budget, keyed on the signing key, still
+an IPv6 caller can rotate addresses within its prefix; and `10.0.0.0/8` lets
+any service in our Render workspace choose its own key with a forged
+`X-Forwarded-For`. All three only multiply that caller's budget; the per-requester budget, keyed on the signing key, still
 applies. When Cloudflare changes its ranges, update `render.yaml` and redeploy.
 
 **This is a hypothesis until section 7's read-back passes.**
@@ -252,13 +263,18 @@ both.**
    connection URL, read from Render's connection-info API and copied in memory
    straight into the secret file. Never write it anywhere else: not to a local
    file, a log or a message.
-4. The disk and its metadata ([section 6](#6-hardware-grading-and-the-metadata-disk)).
-5. The web service with the settings above, from the release image by digest.
-   Its first start migrates and serves. If the secret file is missing or not
-   readable by the service's user (UID 10001), the start refuses with
-   `AWSIGN_DATABASE_URL_FILE cannot be read` in the log: fix the file, never the
-   user.
-6. The custom domain and its DNS record; wait until Render shows it verified.
+4. The web service with the settings above, from the release image by digest
+   (the package made public first, [section 8](#8-the-release-to-deploy)),
+   created with its disk: a Render disk is created with its service. Its first
+   start migrates and serves: `/health` 200. If the secret file is missing or
+   not readable by the service's user (UID 10001), the start refuses with
+   `AWSIGN_DATABASE_URL_FILE cannot be read` in the log: fix the file, never
+   the user.
+5. The metadata pin installs itself at that start, from the image, into the
+   disk ([section 6](#6-hardware-grading-and-the-metadata-disk)):
+   `/health/enrollment` answers 200 once it has; 503 if it could not.
+6. The custom domain and its DNS record ([section 2](#2-the-address)); wait
+   until Render shows it verified.
 7. Read back, below.
 
 ### Read back
@@ -270,6 +286,12 @@ Each of these must hold before the service is called up.
   hardware metadata is not loaded: section 6.
 - `https://<awsign-host>/` serves the approval page, with
   `Content-Security-Policy` and `Cache-Control: no-store` headers.
+- **The service user owns the disk.** `/health/enrollment` answering 200 with
+  `metadata.sequence` equal to the image's packaged pin proves the process,
+  as UID 10001, wrote the disk (section 6). A 503 with a logged
+  `metadata load failed (PermissionError)` means it could not: stop and
+  report. Never run the service as root, and never switch to `passkey_only`
+  to get past it.
 - **Client address.** Set `AWSIGN_REQUESTS_PER_IP_PER_MINUTE` to `5` and
   deploy. Then, within one minute:
   1. From one machine, send six requests, each with different forged headers:
@@ -284,11 +306,13 @@ Each of these must hold before the service is called up.
 
      Expected: `404` five times, then `429`. Forged headers do not give a
      caller a new budget.
-  2. At once, from a second machine with a different public address:
+  2. At once, from a second machine with a different public address (a
+     one-off job on another Render service):
      `curl -s -o /dev/null -w '%{http_code}\n' https://<awsign-host>/v1/read-back`.
      Expected: `404`. Callers do not share one budget.
 
-  Then unset `AWSIGN_REQUESTS_PER_IP_PER_MINUTE` and deploy again. If step 1
+  Then unset `AWSIGN_REQUESTS_PER_IP_PER_MINUTE` and deploy again. The check
+  costs these two extra stop-first deploys, each a short outage. If step 1
   ends in `404`, a forged header chooses the key: set
   `AWSIGN_TRUSTED_PROXY_IPS` to empty (one shared budget) and report. If step 2
   answers `429`, every caller shares the balancer's budget: report the
@@ -305,19 +329,29 @@ index, through `.github/workflows/image-release.yml`, whose run summary is the
 release record: the image digest, the tag and the commit. Check the image
 before deploying it:
 
+The package must be public before the service is created (below). Either
+check reads the registry, not a local image store; there must be exactly
+`linux/amd64` and `linux/arm64`, each labelled with the record's commit.
+
+With Docker:
+
 ```sh
 docker buildx imagetools inspect 'ghcr.io/awebai/awsign@sha256:<digest>' \
   --format '{{range $platform, $image := .Image}}{{$platform}} {{index $image.Config.Labels "org.opencontainers.image.revision"}}{{"\n"}}{{end}}'
 ```
 
-It prints one line per platform, read from the registry, not the local image
-store. There must be exactly `linux/amd64` and `linux/arm64`, each with the
-record's commit. Then write the digest into `render.yaml` in a reviewed
+Without Docker, anonymously against GHCR's registry API: fetch an anonymous
+pull token from `https://ghcr.io/token?scope=repository:awebai/awsign:pull`;
+`GET https://ghcr.io/v2/awebai/awsign/manifests/sha256:<digest>` (accepting
+the OCI index and Docker manifest-list types) and check its
+`Docker-Content-Digest` header is the record's digest; for each platform's
+manifest, `GET` it, then its `config` blob, and read
+`config.Labels["org.opencontainers.image.revision"]`. Then write the digest into `render.yaml` in a reviewed
 change: that file and the release record must name the same image.
 
 The first publication creates the `awsign` package in the organisation's
-registry as private; its owner makes it public once, so Render needs no
-registry credential.
+registry as private; its owner makes it public once, before step 4 of
+section 7, so Render and the check above need no registry credential.
 
 **Upgrade** to a later tag: point the service at the new digest. The new
 instance migrates before it serves. A rollback re-points to the earlier

@@ -27,6 +27,7 @@ import traceback
 from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -61,6 +62,7 @@ from approval_service.answers import assemble_receipt, read_answer
 from approval_service.canonical import canonical
 from approval_service.definitions import definition_ref
 from approval_service.encoding import decode, encode
+from approval_service.metadata_cache import default_manifest
 from approval_service.registration import check_registration
 from approval_service.seams import commitment, http_authorization
 from approval_service.trust import read_trust
@@ -467,7 +469,8 @@ async def journey(stack: AsyncExitStack):
         )
     )
 
-    # The database URL as a secret file; the disk as a volume, as on Render.
+    # The database URL as a secret file; the disk as a volume, as on Render:
+    # mounted without the image's directory copied in, so it starts root-owned.
     secrets_dir = work / "secrets"
     secrets_dir.mkdir(mode=0o755)
     url_file = secrets_dir / "awsign-database-url"
@@ -476,6 +479,19 @@ async def journey(stack: AsyncExitStack):
     disk = own("volume", f"{RUN}-disk")
     docker("volume", "create", disk)
     settings = [arg for key, value in env.items() for arg in ("-e", f"{key}={value}")]
+    # The packaged pin's hosts resolve nowhere, so its install fails the same
+    # way on every run, whatever day the pin was made: no metadata, as on a
+    # first start that cannot reach FIDO.
+    artifacts = default_manifest()["artifacts"]
+    unreachable = sorted(
+        {
+            urlsplit(spec["url"]).hostname
+            for spec in (artifacts["blob"], artifacts["root"], *artifacts["crls"])
+        }
+    )
+    settings += [
+        arg for host in unreachable for arg in ("--add-host", f"{host}:0.0.0.0")
+    ]
     docker(
         "run",
         "-d",
@@ -490,8 +506,8 @@ async def journey(stack: AsyncExitStack):
         *settings,
         "-v",
         f"{url_file}:/etc/secrets/awsign-database-url:ro",
-        "-v",
-        f"{disk}:{service['disk']['mountPath']}",
+        "--mount",
+        f"type=volume,src={disk},dst={service['disk']['mountPath']},volume-nocopy",
         image,
     )
 
@@ -541,6 +557,27 @@ async def journey(stack: AsyncExitStack):
     )
     # Hardware grading with no installed metadata: attested enrolment paused.
     assert enrollment_status == 503 and health_body["enrollment_ready"] is False
+    # The process runs as the service user, which owns the disk and wrote the
+    # metadata cache into it at start (the image's packaged pin; the fetch
+    # itself fails here, its hosts made unreachable above).
+    mount = service["disk"]["mountPath"]
+    owners = docker(
+        "exec",
+        "-u",
+        "0",
+        f"{RUN}-awsign",
+        "stat",
+        "-c",
+        "%n %u:%g",
+        "/proc/1",
+        mount,
+        f"{mount}/mds",
+    )
+    log(f"owners: {owners}")
+    (ARTIFACTS / "owners.txt").write_text(owners + "\n")
+    assert [line.split()[1] for line in owners.splitlines()] == ["10001:10001"] * 3, (
+        owners
+    )
     signed = Signed(client, origin)
     empty = {"team_certificate": None, "id_chain": []}
 
