@@ -518,13 +518,11 @@ def create_app(
         result = []
         for row in rows:
             r = parse(bytes(row["request_bytes"]))
-            d = check_definition(r)
             result.append(
                 {
                     "locator": row["operation_id"],
                     "digest": row["digest"],
                     "request": r,
-                    "display": d["display"],
                     "rendered": render_display(r),
                     "asked_by": asked_by(
                         r, json.loads(row["admission"]) if row["admission"] else None

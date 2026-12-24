@@ -27,7 +27,7 @@ function assertion(credential) {
 }
 async function get(options) {
   const publicKey = {...options, challenge: bytes(options.challenge)};
-  delete publicKey.id; delete publicKey.deadline; delete publicKey.request; delete publicKey.display; delete publicKey.digest;
+  delete publicKey.id; delete publicKey.deadline; delete publicKey.request; delete publicKey.rendered; delete publicKey.digest;
   if (publicKey.allowCredentials) publicKey.allowCredentials = publicKey.allowCredentials.map(c => ({...c, id: bytes(c.id)}));
   return navigator.credentials.get({publicKey});
 }
@@ -39,13 +39,22 @@ function show(label, value, parent) {
   const title = document.createElement('p'); title.textContent = label; parent.append(title);
   const content = document.createElement('pre'); content.textContent = typeof value === 'string' ? value : JSON.stringify(value, null, 2); parent.append(content);
 }
-// Words filled from the checked act by the bundled definition: the act in the
-// person's words, the one value to compare, then a quiet list of facts.
-function rendered(item) {
+// A request, from the words its bundled definition fills from the checked act: what it does
+// in the person's words, the one value to compare, the buttons, a quiet list of facts, then the
+// technical record. A definition without person words yet (its action is null) is technical on
+// purpose: its consequence is labelled, the requester shows before the buttons, and its record
+// lies open, since it has no facts to show instead.
+function display(item) {
   const r = item.rendered;
+  const worded = r.action !== null;
   const box = document.createElement('article');
   const heading = document.createElement('h2'); heading.textContent = r.heading; box.append(heading);
-  const consequence = document.createElement('p'); consequence.textContent = r.consequence; box.append(consequence);
+  if (worded) {
+    const consequence = document.createElement('p'); consequence.textContent = r.consequence; box.append(consequence);
+  } else {
+    show(WORDS.approves, r.consequence, box);
+    show('Requester', item.request.requester, box);
+  }
   if (r.check_code) {
     const code = document.createElement('section'); code.className = 'check-code';
     const label = document.createElement('h3'); label.textContent = r.check_code.label;
@@ -54,51 +63,40 @@ function rendered(item) {
     const note = document.createElement('p'); note.textContent = r.check_code.note;
     code.append(label, value, note); box.append(code);
   }
-  // Who asks, only when the service verified it: a team member's alias and team.
-  if (item.asked_by) {
+  // Who asks, only when the service verified it: a team member's alias and team. A
+  // technical-on-purpose request keeps its record as it was, without this line.
+  if (worded && item.asked_by) {
     const asked = document.createElement('p'); asked.className = 'asked';
     asked.textContent = WORDS.askedBy(item.asked_by); box.append(asked);
   }
   box.append(actions());
-  const facts = document.createElement('dl');
-  for (const field of r.fields) {
-    const term = document.createElement('dt'); term.textContent = field.label;
-    const detail = document.createElement('dd'); detail.textContent = field.value;
-    facts.append(term, detail);
+  if (r.fields.length) {
+    const facts = document.createElement('dl');
+    for (const field of r.fields) {
+      const term = document.createElement('dt'); term.textContent = field.label;
+      const detail = document.createElement('dd'); detail.textContent = field.value;
+      facts.append(term, detail);
+    }
+    box.append(facts);
   }
-  box.append(facts);
-  const details = document.createElement('details');
-  const summary = document.createElement('summary'); summary.textContent = 'Technical details'; details.append(summary);
-  show('Reference', r.reference, details);
-  show('Requester', item.request.requester, details);
-  show('Enforcer', item.request.enforcer.audience, details);
+  let record = box;
+  if (worded) {
+    record = document.createElement('details');
+    const summary = document.createElement('summary'); summary.textContent = WORDS.technical; record.append(summary);
+    show('Reference', r.reference, record);
+    show('Requester', item.request.requester, record);
+  }
+  show('Enforcer', item.request.enforcer.audience, record);
+  if (!worded) show('Organization', item.request.organisation, record);
   for (const field of r.technical_fields.filter(f => f !== 'organisation')) {
     // An act family without the member (a set names no single app) shows no row.
     const value = field.split('.').reduce((v, part) => v?.[part], item.request.act);
-    if (value !== undefined) show(field, value, details);
+    if (value !== undefined) show(field, value, record);
   }
-  show('Exact act', item.request.act, details);
-  show('Deadline', new Date(item.request.deadline * 1000).toISOString(), details);
-  show('Full request commitment', item.digest, details);
-  box.append(details);
-  return box;
-}
-function display(item) {
-  if (item.rendered?.action) return rendered(item);
-  const box = document.createElement('article');
-  const heading = document.createElement('h2'); heading.textContent = item.display.heading; box.append(heading);
-  show('What this approves', item.display.consequence, box);
-  show('Requester', item.request.requester, box);
-  box.append(actions());
-  show('Enforcer', item.request.enforcer.audience, box);
-  show('Organization', item.request.organisation, box);
-  for (const field of item.display.technical_fields.filter(f => f !== 'organisation')) {
-    const value = field.split('.').reduce((v, part) => v?.[part], item.request.act);
-    show(field, value, box);
-  }
-  show('Exact act', item.request.act, box);
-  show('Deadline', new Date(item.request.deadline * 1000).toISOString(), box);
-  show('Full request commitment', item.digest, box);
+  show('Exact act', item.request.act, record);
+  show('Deadline', new Date(item.request.deadline * 1000).toISOString(), record);
+  show('Full request commitment', item.digest, record);
+  if (worded) box.append(record);
   return box;
 }
 // The page's own words, drafted by aweb-cloud-expert-customer-path; Juan decides them. The act's words come
@@ -116,6 +114,10 @@ const WORDS = {
   registerAnother: 'Register another key',
   confirmed: 'Confirmed. The person who sent you the link has to activate your key before you can sign in with it.',
   technical: 'Technical details',
+  approves: 'What this approves',
+  approve: 'Approve',
+  deny: 'Deny',
+  cancel: 'Cancel',
 };
 // A refusal is one sentence that says what is wrong and what to do; the service's code stays under the
 // technical details. Codes not named here take the general sentence.
@@ -188,7 +190,7 @@ function showSignedIn(body) {
   identity.querySelector('code').textContent = body.person; identity.hidden = false;
 }
 function showOutcome(item, act) {
-  outcome.textContent = act === 'approve' ? WORDS.approved(item.rendered?.heading ?? item.display.heading) : WORDS.canceled;
+  outcome.textContent = act === 'approve' ? WORDS.approved(item.rendered.heading) : WORDS.canceled;
   outcome.hidden = false;
 }
 // One request at a time, the first that waits; its buttons say the act and Cancel, after what it does.
@@ -200,7 +202,8 @@ function showRequests(body, answer) {
   }
   const item = body.requests[0];
   const box = display(item);
-  const words = item.rendered?.action ? [[item.rendered.action, 'approve'], ['Cancel', 'deny']] : [['Approve', 'approve'], ['Deny', 'deny']];
+  const r = item.rendered;
+  const words = r.action !== null ? [[r.action, 'approve'], [WORDS.cancel, 'deny']] : [[WORDS.approve, 'approve'], [WORDS.deny, 'deny']];
   for (const [text, act] of words) {
     const button = document.createElement('button'); button.textContent = text;
     button.onclick = () => answer(item, act);
@@ -286,7 +289,7 @@ if (enrolling && locator) {
 }
 // The key signs only the request on screen: if it changed since it was drawn, draw the new one and wait.
 function confirmStep(options) {
-  showEnrolment('confirm', organisation, {request: options.request, digest: options.digest, display: options.display, rendered: options.rendered}).onclick = () => run(async () => {
+  showEnrolment('confirm', organisation, {request: options.request, digest: options.digest, rendered: options.rendered}).onclick = () => run(async () => {
     const fresh = await confirmationOptions();
     if (fresh.digest !== options.digest) {
       // Said, and the person taken to the new request's heading: the old button they pressed is gone.

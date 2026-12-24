@@ -22,6 +22,22 @@ ACCEPTED = [c for c in CASES if c["accept"]]
 ENFORCER = json.loads(
     (Path(__file__).parents[1] / "vectors/enforcer-requester-v1.json").read_text()
 )["cases"]
+ROOT_AGENT = json.loads(
+    (Path(__file__).parents[1] / "vectors/root-agent-v1.json").read_text()
+)["cases"]
+# human.enrollment.replace is pinned only as signed request bytes, inside a transition receipt.
+REPLACE = [
+    {
+        "id": c["id"],
+        "request": parse(
+            decode(c["activation"]["transition_receipt"]["request_bytes"])
+        ),
+    }
+    for c in json.loads(
+        (Path(__file__).parents[1] / "vectors/enrollment-lifecycle-v1.json").read_text()
+    )["cases"]
+    if c["id"] == "lifecycle-unbroken"
+]
 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda c: c["id"])
@@ -106,11 +122,6 @@ def test_an_unchecked_act_is_never_rendered():
     r["act"]["target"]["facts"]["hook"] = "{organization}"
     with pytest.raises(Refused, match="definition_invalid"):
         render_display(r)
-
-
-def test_fixed_displays_are_unchanged():
-    r = ENFORCER[0]["request"]
-    assert render_display(r) == definition("human.add")["display"]
 
 
 def test_an_enrolment_confirmation_reads_as_a_question_about_your_keys():
@@ -202,3 +213,46 @@ def test_a_set_reads_its_count_and_installations_from_the_checked_act():
         r["act"]["target"]["facts"]["binding_count"] = wrong
         with pytest.raises(Refused, match="definition_invalid"):
             render_display(r)
+
+
+@pytest.mark.parametrize(
+    ("cases", "case_id", "worded"),
+    [
+        (ENFORCER, "presentation-exact-caller", False),
+        (ROOT_AGENT, "holder-issue-two-teams", False),
+        (REPLACE, "lifecycle-unbroken", False),
+        (ENFORCER, "creation-is-not-effect", True),
+        (CASES, "designate-human-reader", True),
+    ],
+    ids=[
+        "human.add",
+        "agent.root.authorize",
+        "human.enrollment.replace",
+        "enrollment.confirm",
+        "owner_act.sign",
+    ],
+)
+def test_every_definition_renders_one_shape(cases, case_id, worded):
+    """The page reads one shape. A definition whose words wait for a decision gives its
+    fixed heading and consequence, no action words, no facts, and its id as reference."""
+    request = next(c for c in cases if c["id"] == case_id)["request"]
+    rendered = render_display(request)
+    assert {
+        "heading",
+        "consequence",
+        "action",
+        "fields",
+        "reference",
+        "technical_fields",
+    } <= set(rendered)
+    if worded:
+        return
+    fixed = definition(request["definition"]["id"])["display"]
+    assert rendered == {
+        "heading": fixed["heading"],
+        "consequence": fixed["consequence"],
+        "action": None,
+        "fields": [],
+        "reference": request["definition"]["id"],
+        "technical_fields": fixed["technical_fields"],
+    }
