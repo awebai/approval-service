@@ -117,10 +117,21 @@ def draw(page, script, *args):
 
 
 def confirmation_item():
-    item = fixed_item()
-    item["display"] = definition("enrollment.confirm")["display"]
-    item.pop("rendered")
-    return item
+    # A real enrolment confirmation request, as the confirmation options carry it.
+    case = next(
+        c
+        for c in json.loads((VECTORS / "enforcer-requester-v1.json").read_text())[
+            "cases"
+        ]
+        if c["id"] == "creation-is-not-effect"
+    )
+    return {
+        "locator": "confirmation",
+        "request": case["request"],
+        "digest": case["expected_digest"],
+        "display": definition("enrollment.confirm")["display"],
+        "rendered": render_display(case["request"]),
+    }
 
 
 def views(origin, page):

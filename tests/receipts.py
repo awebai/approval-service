@@ -25,10 +25,17 @@ def canon(value):
     ).encode()
 
 
-def fixture(algorithm=-7):
-    issuer = ed25519.Ed25519PrivateKey.generate()
+def fixture(algorithm=-7, seed=1):
+    """One person's world. Its keys derive from seed, so a corpus made with it can be re-signed.
+
+    Callers that need two distinct worlds pass distinct seeds. An RSA key cannot be
+    derived this way: receipts.json's RSA cases would need their key replaced to move.
+    """
+    issuer = ed25519.Ed25519PrivateKey.from_private_bytes(
+        hashlib.sha256(b"fixture-issuer" + bytes([seed])).digest()
+    )
     if algorithm == -7:
-        private = ec.generate_private_key(ec.SECP256R1())
+        private = ec.derive_private_key(1000 + seed, ec.SECP256R1())
         n = private.public_key().public_numbers()
         cose = {
             1: 2,
@@ -38,7 +45,9 @@ def fixture(algorithm=-7):
             -3: n.y.to_bytes(32, "big"),
         }
     elif algorithm == -8:
-        private = ed25519.Ed25519PrivateKey.generate()
+        private = ed25519.Ed25519PrivateKey.from_private_bytes(
+            hashlib.sha256(b"fixture-credential" + bytes([seed])).digest()
+        )
         cose = {1: 1, 3: -8, -1: 6, -2: private.public_key().public_bytes_raw()}
     else:
         private = rsa.generate_private_key(public_exponent=65537, key_size=2048)
