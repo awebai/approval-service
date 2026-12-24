@@ -10,6 +10,7 @@ import asyncio
 import copy
 import hashlib
 import hmac
+import secrets
 import time
 from datetime import UTC, datetime
 from uuid import uuid4
@@ -66,7 +67,9 @@ def certificate_for(identity, organisation, issuer_seed, *, kind="human"):
     }
 
 
-def signed_intent(certificate, identity_key, issuer_seed, *, deadline=None):
+def signed_intent(
+    certificate, identity_key, issuer_seed, *, deadline=None, origin=ORIGIN, rp_id=RP
+):
     org = certificate["certificate"]["domain"]
     key = certificate["certificate"]["issuer_key"]
     i = {
@@ -77,9 +80,9 @@ def signed_intent(certificate, identity_key, issuer_seed, *, deadline=None):
         "pending_certificate": certificate,
         "identity_key": identity_key,
         "requester": {"kind": "namespace_controller", "namespace": org, "key": key},
-        "origin": ORIGIN,
-        "rp_id": RP,
-        "challenge": encode(__import__("secrets").token_bytes(32)),
+        "origin": origin,
+        "rp_id": rp_id,
+        "challenge": encode(secrets.token_bytes(32)),
         "not_before": int(time.time()) - 1,
         "deadline": deadline or int(time.time()) + 600,
     }
@@ -93,13 +96,13 @@ def signed_intent(certificate, identity_key, issuer_seed, *, deadline=None):
     }
 
 
-async def exchange(client, purpose, body, seed, descriptor):
+async def exchange(client, purpose, body, seed, descriptor, *, origin=ORIGIN):
     raw = canonical(body)
     auth = http_authorization(
         raw,
         seed=seed,
         requester=descriptor,
-        origin=ORIGIN,
+        origin=origin,
         purpose=purpose,
         issued_at=int(time.time()),
     )
@@ -108,6 +111,36 @@ async def exchange(client, purpose, body, seed, descriptor):
         content=raw,
         headers={"Authorization": auth, "Content-Type": "application/json"},
     )
+
+
+def signed_evidence(certificate, identity_key, binding, entry, creation, issuer_seed):
+    """The issuer's signed identity evidence for an activated enrolment."""
+    c = certificate["certificate"]
+    evidence = {
+        "version": 1,
+        "kind": "human",
+        "organisation": c["domain"],
+        "subject": {
+            "id": c["id"],
+            "certificate": id_certificate_id(c),
+            "key": identity_key,
+        },
+        "issuer": binding["binding"]["issuer"],
+        "binding_commitment": commitment("binding_commitment", binding),
+        "creation": {
+            "credential": entry["id"],
+            "grade": entry["grade"],
+            "receipt_commitment": commitment("receipt_commitment", creation),
+        },
+    }
+    return {
+        "evidence": evidence,
+        "signature": encode(
+            SigningKey(issuer_seed)
+            .sign(domain("identity_evidence") + canonical(evidence))
+            .signature
+        ),
+    }
 
 
 async def browser(client, path, body):
@@ -327,31 +360,10 @@ async def test_signed_http_enrollment_approval_and_foreign_organisation_fences(
             )
             assert checked["state"] == "pending"
             await commit_identity(registry, cert_a, person_seed)
-            evidence = {
-                "version": 1,
-                "kind": "human",
-                "organisation": org_a,
-                "subject": {
-                    "id": person,
-                    "certificate": id_certificate_id(cert_a["certificate"]),
-                    "key": person_key,
-                },
-                "issuer": binding["binding"]["issuer"],
-                "binding_commitment": commitment("binding_commitment", binding),
-                "creation": {
-                    "credential": entry["id"],
-                    "grade": entry["grade"],
-                    "receipt_commitment": commitment("receipt_commitment", creation),
-                },
-            }
-            signed_e = {
-                "evidence": evidence,
-                "signature": encode(
-                    SigningKey(root_a)
-                    .sign(domain("identity_evidence") + canonical(evidence))
-                    .signature
-                ),
-            }
+            signed_e = signed_evidence(
+                cert_a, person_key, binding, entry, creation, root_a
+            )
+            evidence = signed_e["evidence"]
             activate = {
                 "version": 1,
                 "intent": intent_a,
