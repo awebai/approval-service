@@ -97,6 +97,8 @@ def fixed_item():
 
 
 PERSON = "did:aw:2Uq51iFVLnqmgbVY3vLZtMD5PR87"
+# Who asked, as /browser/pending gives it for a team member.
+ASKED = {"alias": "ana", "team": "demo"}
 
 
 def expose(page):
@@ -169,7 +171,10 @@ def views(origin, page):
         "p.showOutcome(b, 'approve'); p.showRequests({...a, requests: c}, () => {});",
         body,
         owner_item("revoke-registration"),
-        [owner_item("designate-human-reader"), owner_item("activate-registration")],
+        [
+            {**owner_item("designate-human-reader"), "asked_by": ASKED},
+            owner_item("activate-registration"),
+        ],
     )
     page.locator("#requests summary").click()
     yield "pending, with check code and technical details open, after an approval"

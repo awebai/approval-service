@@ -561,6 +561,8 @@ async def test_signed_http_enrollment_approval_and_foreign_organisation_fences(
             assert [v["digest"] for v in response.json()["requests"]] == [
                 original["digest"]
             ]
+            # An identity requester's admission verifies no team certificate: no "Asked by".
+            assert [v["asked_by"] for v in response.json()["requests"]] == [None]
             options = await browser(
                 client,
                 "approval/options",

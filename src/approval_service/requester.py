@@ -176,6 +176,27 @@ def admit_team_member(
         raise Refused("requester_certificate_invalid") from exc
 
 
+def asked_by(request, admission):
+    """Who asked, in a person's words: a team member's alias and team, or nothing.
+
+    Read from the team certificate admission verified for this exact request (the
+    admission is stored beside it, and the admission cache is keyed on it). Only a
+    team member's certificate is verified; any other requester shows nothing.
+    """
+    descriptor = request["requester"]
+    if descriptor["kind"] != "team_member" or admission is None:
+        return None
+    certificate = decode_team_certificate(admission["team_certificate"])
+    if (
+        certificate["team_id"],
+        certificate["certificate_id"],
+        certificate["member_did_key"],
+    ) != (descriptor["team_id"], descriptor["certificate_id"], descriptor["key"]):
+        raise Refused("requester_certificate_mismatch")
+    _domain, name = parse_team_id(descriptor["team_id"])
+    return {"alias": certificate["alias"], "team": name}
+
+
 def prepare_team_member(descriptor, *, organisation, certificate_header, team_key=None):
     """Validate selectors before discovery; use an already-known key locally.
 
