@@ -9,13 +9,14 @@ import copy
 import hashlib
 import hmac
 import json
-import sys
 import time
 from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from receipts import assertion, fixture
+from vendor import Vendor
 
 from approval_service.canonical import canonical
 from approval_service.definitions import definition_ref
@@ -27,10 +28,6 @@ from approval_service.requester import AdmittedRequester, KeyObservation
 from approval_service.seams import commitment
 from approval_service.verify import Refused, Trust
 from approval_service.wire import domain
-
-sys.path.insert(0, str(Path(__file__).parents[1] / "tests"))
-from receipts import assertion, fixture
-from vendor import Vendor
 
 ROOT = Path(__file__).parents[1]
 ORIGIN = "https://approval.example.test"
