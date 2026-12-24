@@ -1,5 +1,5 @@
 {
-  "source": "aweb docs/vectors/owner-act-v1.json at 63c8ea96",
+  "source": "aweb docs/vectors/owner-act-v1.json at 63c8ea96; docs/vectors/owner-act-set-v1.json at 7ec6e6a01b",
   "cases": [
     {
       "id": "activate-registration",
@@ -21,7 +21,7 @@
         "definition": {
           "id": "owner_act.sign",
           "version": 1,
-          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
+          "sha256": "bc4a5d84e9eaf6a1da42da7bb52f4b0e203a5ba818062ff163f4fdd8315fa33a"
         },
         "act": {
           "operation": "owner_act.sign",
@@ -77,7 +77,7 @@
         "definition": {
           "id": "owner_act.sign",
           "version": 1,
-          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
+          "sha256": "bc4a5d84e9eaf6a1da42da7bb52f4b0e203a5ba818062ff163f4fdd8315fa33a"
         },
         "act": {
           "operation": "owner_act.sign",
@@ -133,7 +133,7 @@
         "definition": {
           "id": "owner_act.sign",
           "version": 1,
-          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
+          "sha256": "bc4a5d84e9eaf6a1da42da7bb52f4b0e203a5ba818062ff163f4fdd8315fa33a"
         },
         "act": {
           "operation": "owner_act.sign",
@@ -188,7 +188,7 @@
         "definition": {
           "id": "owner_act.sign",
           "version": 1,
-          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
+          "sha256": "bc4a5d84e9eaf6a1da42da7bb52f4b0e203a5ba818062ff163f4fdd8315fa33a"
         },
         "act": {
           "operation": "owner_act.sign",
@@ -249,7 +249,7 @@
         "definition": {
           "id": "owner_act.sign",
           "version": 1,
-          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
+          "sha256": "bc4a5d84e9eaf6a1da42da7bb52f4b0e203a5ba818062ff163f4fdd8315fa33a"
         },
         "act": {
           "operation": "owner_act.sign",
@@ -292,6 +292,575 @@
       }
     },
     {
+      "id": "activate-set-one-installation",
+      "owner_act_set_case": "one_installation",
+      "owner_act_signing_bytes_b64url": "YXdlYi5vd25lci1hY3QvMQp7ImFjdCI6Imhvb2stYmluZGluZy5hY3RpdmF0ZS1zZXQiLCJhdWQiOiJodHRwczovL2F3ZWIuZXhhbXBsZS5jb20iLCJleHBpcmVzX2F0IjoiMjAyNi0xMC0yMFQxMjowNTowMFoiLCJpc3N1ZWRfYXQiOiIyMDI2LTEwLTIwVDEyOjAwOjAwWiIsIm5vbmNlIjoiNjU2NTY1NjU2NTY1NjU2NTY1NjU2NTY1NjU2NTY1NjUiLCJzdWJqZWN0Ijp7ImJpbmRpbmdfY291bnQiOjIsImJpbmRpbmdzX3NoYTI1NiI6IjBhNWI1MjBjNjYzNjM3YmYzZTEzZWU5MTkzM2VlMTJkNDc2NWJkODMzM2E0OGM5MzBlOTZjMjY2ODRhODcwM2IiLCJpbnN0YWxsYXRpb25faWRzIjpbIjFiNGUyOGJhLTJmYTEtNGQzYi1hM2Y1LWVmMTliNWE3NjMzYiJdfSwidGVhbV9pZCI6ImRlbW86ZXhhbXBsZS5jb20iLCJ0ZWFtX2tleV9kaWQiOiJkaWQ6a2V5Ono2TWt0Rm92emNhcE5aeVpCV3pGSnBDWGYyNkI4WExLZFh0d2Z3blhYRmViUGd6TSIsInR5cGUiOiJhd2ViLm93bmVyLWFjdCIsInYiOjF9",
+      "request": {
+        "version": 1,
+        "purpose": "act_approval",
+        "organisation": "example.com",
+        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+        "requester": {
+          "kind": "identity",
+          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
+        },
+        "enforcer": {
+          "audience": "https://app.aweb.example"
+        },
+        "definition": {
+          "id": "owner_act.sign",
+          "version": 1,
+          "sha256": "bc4a5d84e9eaf6a1da42da7bb52f4b0e203a5ba818062ff163f4fdd8315fa33a"
+        },
+        "act": {
+          "operation": "owner_act.sign",
+          "target": {
+            "team_id": "demo:example.com",
+            "act": "hook-binding.activate-set",
+            "aud": "https://aweb.example.com",
+            "signing_sha256": "2c87c99278e5c57463ea8bd9f91895f5bfd27bec760480394aed63569d51bea2",
+            "facts": {
+              "binding_count": 2,
+              "bindings_sha256": "0a5b520c663637bf3e13ee91933ee12d4765bd8333a48c930e96c26684a8703b",
+              "installation_ids": [
+                "1b4e28ba-2fa1-4d3b-a3f5-ef19b5a7633b"
+              ]
+            }
+          },
+          "expected_revision": 3
+        },
+        "not_before": 1792497600,
+        "deadline": 1792497900,
+        "nonce": {
+          "kid": "k1",
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "accept": true,
+      "display": {
+        "heading": "Activate these hook bindings in demo?",
+        "consequence": "Every pending hook binding of the installations below starts in demo at example.com, all together or none. If any of them has changed since this was asked, none starts.",
+        "action": "Activate all",
+        "fields": [
+          {
+            "label": "Organization",
+            "value": "example.com"
+          },
+          {
+            "label": "Team",
+            "value": "demo"
+          },
+          {
+            "label": "Installations",
+            "value": "1b4e28ba-2fa1-4d3b-a3f5-ef19b5a7633b"
+          },
+          {
+            "label": "Hook bindings",
+            "value": "2"
+          },
+          {
+            "label": "Bindings digest",
+            "value": "0a5b520c663637bf3e13ee91933ee12d4765bd8333a48c930e96c26684a8703b"
+          }
+        ]
+      }
+    },
+    {
+      "id": "activate-set-two-installations",
+      "owner_act_set_case": "two_installations",
+      "owner_act_signing_bytes_b64url": "YXdlYi5vd25lci1hY3QvMQp7ImFjdCI6Imhvb2stYmluZGluZy5hY3RpdmF0ZS1zZXQiLCJhdWQiOiJodHRwczovL2F3ZWIuZXhhbXBsZS5jb20iLCJleHBpcmVzX2F0IjoiMjAyNi0xMC0yMFQxMjowNTowMFoiLCJpc3N1ZWRfYXQiOiIyMDI2LTEwLTIwVDEyOjAwOjAwWiIsIm5vbmNlIjoiNjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjYiLCJzdWJqZWN0Ijp7ImJpbmRpbmdfY291bnQiOjMsImJpbmRpbmdzX3NoYTI1NiI6IjZhOGM1MDkzZTg1NjljNTQwZjkxMjNmMjgzMjYxNGI4ZTMyYWViYTgxN2VjM2YzZjQ5MTk2OGM1OTUyMjM2OTAiLCJpbnN0YWxsYXRpb25faWRzIjpbIjFiNGUyOGJhLTJmYTEtNGQzYi1hM2Y1LWVmMTliNWE3NjMzYiIsIjlhMWMzZTVmLTJiNGQtNGY2MC04YTFiLWMyZDNlNGY1YTZiNyJdfSwidGVhbV9pZCI6ImRlbW86ZXhhbXBsZS5jb20iLCJ0ZWFtX2tleV9kaWQiOiJkaWQ6a2V5Ono2TWt0Rm92emNhcE5aeVpCV3pGSnBDWGYyNkI4WExLZFh0d2Z3blhYRmViUGd6TSIsInR5cGUiOiJhd2ViLm93bmVyLWFjdCIsInYiOjF9",
+      "request": {
+        "version": 1,
+        "purpose": "act_approval",
+        "organisation": "example.com",
+        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+        "requester": {
+          "kind": "identity",
+          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
+        },
+        "enforcer": {
+          "audience": "https://app.aweb.example"
+        },
+        "definition": {
+          "id": "owner_act.sign",
+          "version": 1,
+          "sha256": "bc4a5d84e9eaf6a1da42da7bb52f4b0e203a5ba818062ff163f4fdd8315fa33a"
+        },
+        "act": {
+          "operation": "owner_act.sign",
+          "target": {
+            "team_id": "demo:example.com",
+            "act": "hook-binding.activate-set",
+            "aud": "https://aweb.example.com",
+            "signing_sha256": "adc8ebd9e54f4eaa4882edbc7043d9357e5ee6327339e4ccae9d69f84fc7f0a8",
+            "facts": {
+              "binding_count": 3,
+              "bindings_sha256": "6a8c5093e8569c540f9123f2832614b8e32aeba817ec3f3f491968c595223690",
+              "installation_ids": [
+                "1b4e28ba-2fa1-4d3b-a3f5-ef19b5a7633b",
+                "9a1c3e5f-2b4d-4f60-8a1b-c2d3e4f5a6b7"
+              ]
+            }
+          },
+          "expected_revision": 3
+        },
+        "not_before": 1792497600,
+        "deadline": 1792497900,
+        "nonce": {
+          "kid": "k1",
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "accept": true,
+      "display": {
+        "heading": "Activate these hook bindings in demo?",
+        "consequence": "Every pending hook binding of the installations below starts in demo at example.com, all together or none. If any of them has changed since this was asked, none starts.",
+        "action": "Activate all",
+        "fields": [
+          {
+            "label": "Organization",
+            "value": "example.com"
+          },
+          {
+            "label": "Team",
+            "value": "demo"
+          },
+          {
+            "label": "Installations",
+            "value": "1b4e28ba-2fa1-4d3b-a3f5-ef19b5a7633b, 9a1c3e5f-2b4d-4f60-8a1b-c2d3e4f5a6b7"
+          },
+          {
+            "label": "Hook bindings",
+            "value": "3"
+          },
+          {
+            "label": "Bindings digest",
+            "value": "6a8c5093e8569c540f9123f2832614b8e32aeba817ec3f3f491968c595223690"
+          }
+        ]
+      }
+    },
+    {
+      "id": "activate-set-single-binding",
+      "owner_act_set_case": "single_binding",
+      "owner_act_signing_bytes_b64url": "YXdlYi5vd25lci1hY3QvMQp7ImFjdCI6Imhvb2stYmluZGluZy5hY3RpdmF0ZS1zZXQiLCJhdWQiOiJodHRwczovL2F3ZWIuZXhhbXBsZS5jb20iLCJleHBpcmVzX2F0IjoiMjAyNi0xMC0yMFQxMjowNTowMFoiLCJpc3N1ZWRfYXQiOiIyMDI2LTEwLTIwVDEyOjAwOjAwWiIsIm5vbmNlIjoiNjc2NzY3Njc2NzY3Njc2NzY3Njc2NzY3Njc2NzY3NjciLCJzdWJqZWN0Ijp7ImJpbmRpbmdfY291bnQiOjEsImJpbmRpbmdzX3NoYTI1NiI6ImYxZWZhM2I0ZGNkNTBhNDM0ODgxYzIyOTAzODY0ZGEyNzk2ZjY4ZTFkMDNkNmFkYTUzYTNiMjA5NzZjYThjYzEiLCJpbnN0YWxsYXRpb25faWRzIjpbIjFiNGUyOGJhLTJmYTEtNGQzYi1hM2Y1LWVmMTliNWE3NjMzYiJdfSwidGVhbV9pZCI6ImRlbW86ZXhhbXBsZS5jb20iLCJ0ZWFtX2tleV9kaWQiOiJkaWQ6a2V5Ono2TWt0Rm92emNhcE5aeVpCV3pGSnBDWGYyNkI4WExLZFh0d2Z3blhYRmViUGd6TSIsInR5cGUiOiJhd2ViLm93bmVyLWFjdCIsInYiOjF9",
+      "request": {
+        "version": 1,
+        "purpose": "act_approval",
+        "organisation": "example.com",
+        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+        "requester": {
+          "kind": "identity",
+          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
+        },
+        "enforcer": {
+          "audience": "https://app.aweb.example"
+        },
+        "definition": {
+          "id": "owner_act.sign",
+          "version": 1,
+          "sha256": "bc4a5d84e9eaf6a1da42da7bb52f4b0e203a5ba818062ff163f4fdd8315fa33a"
+        },
+        "act": {
+          "operation": "owner_act.sign",
+          "target": {
+            "team_id": "demo:example.com",
+            "act": "hook-binding.activate-set",
+            "aud": "https://aweb.example.com",
+            "signing_sha256": "dac0591bd76f585d20417708e44d5d1ec2e3b8ebd54097f0107fdcb63f4b608f",
+            "facts": {
+              "binding_count": 1,
+              "bindings_sha256": "f1efa3b4dcd50a434881c22903864da2796f68e1d03d6ada53a3b20976ca8cc1",
+              "installation_ids": [
+                "1b4e28ba-2fa1-4d3b-a3f5-ef19b5a7633b"
+              ]
+            }
+          },
+          "expected_revision": 3
+        },
+        "not_before": 1792497600,
+        "deadline": 1792497900,
+        "nonce": {
+          "kid": "k1",
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "accept": true,
+      "display": {
+        "heading": "Activate these hook bindings in demo?",
+        "consequence": "Every pending hook binding of the installations below starts in demo at example.com, all together or none. If any of them has changed since this was asked, none starts.",
+        "action": "Activate all",
+        "fields": [
+          {
+            "label": "Organization",
+            "value": "example.com"
+          },
+          {
+            "label": "Team",
+            "value": "demo"
+          },
+          {
+            "label": "Installations",
+            "value": "1b4e28ba-2fa1-4d3b-a3f5-ef19b5a7633b"
+          },
+          {
+            "label": "Hook bindings",
+            "value": "1"
+          },
+          {
+            "label": "Bindings digest",
+            "value": "f1efa3b4dcd50a434881c22903864da2796f68e1d03d6ada53a3b20976ca8cc1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "activate-set-installation-ids-out-of-order",
+      "owner_act_set_case": "installation_ids_out_of_order",
+      "request": {
+        "version": 1,
+        "purpose": "act_approval",
+        "organisation": "example.com",
+        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+        "requester": {
+          "kind": "identity",
+          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
+        },
+        "enforcer": {
+          "audience": "https://app.aweb.example"
+        },
+        "definition": {
+          "id": "owner_act.sign",
+          "version": 1,
+          "sha256": "bc4a5d84e9eaf6a1da42da7bb52f4b0e203a5ba818062ff163f4fdd8315fa33a"
+        },
+        "act": {
+          "operation": "owner_act.sign",
+          "target": {
+            "team_id": "demo:example.com",
+            "act": "hook-binding.activate-set",
+            "aud": "https://aweb.example.com",
+            "signing_sha256": "f12d51a0c82bbd8890c588ed04dde5c8df7b9937ef3ad9dad98aab16e9ce184a",
+            "facts": {
+              "binding_count": 3,
+              "bindings_sha256": "6a8c5093e8569c540f9123f2832614b8e32aeba817ec3f3f491968c595223690",
+              "installation_ids": [
+                "9a1c3e5f-2b4d-4f60-8a1b-c2d3e4f5a6b7",
+                "1b4e28ba-2fa1-4d3b-a3f5-ef19b5a7633b"
+              ]
+            }
+          },
+          "expected_revision": 3
+        },
+        "not_before": 1792497600,
+        "deadline": 1792497900,
+        "nonce": {
+          "kid": "k1",
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "accept": false,
+      "expected_error": "definition_invalid"
+    },
+    {
+      "id": "activate-set-installation-ids-repeat",
+      "owner_act_set_case": "installation_ids_repeat",
+      "request": {
+        "version": 1,
+        "purpose": "act_approval",
+        "organisation": "example.com",
+        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+        "requester": {
+          "kind": "identity",
+          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
+        },
+        "enforcer": {
+          "audience": "https://app.aweb.example"
+        },
+        "definition": {
+          "id": "owner_act.sign",
+          "version": 1,
+          "sha256": "bc4a5d84e9eaf6a1da42da7bb52f4b0e203a5ba818062ff163f4fdd8315fa33a"
+        },
+        "act": {
+          "operation": "owner_act.sign",
+          "target": {
+            "team_id": "demo:example.com",
+            "act": "hook-binding.activate-set",
+            "aud": "https://aweb.example.com",
+            "signing_sha256": "02eac5a32d58636c35ad64f67f9e08985a144efdb9bf246a0e748770304641fb",
+            "facts": {
+              "binding_count": 3,
+              "bindings_sha256": "6a8c5093e8569c540f9123f2832614b8e32aeba817ec3f3f491968c595223690",
+              "installation_ids": [
+                "1b4e28ba-2fa1-4d3b-a3f5-ef19b5a7633b",
+                "1b4e28ba-2fa1-4d3b-a3f5-ef19b5a7633b"
+              ]
+            }
+          },
+          "expected_revision": 3
+        },
+        "not_before": 1792497600,
+        "deadline": 1792497900,
+        "nonce": {
+          "kid": "k1",
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "accept": false,
+      "expected_error": "definition_invalid"
+    },
+    {
+      "id": "activate-set-binding-count-zero",
+      "owner_act_set_case": "binding_count_zero",
+      "request": {
+        "version": 1,
+        "purpose": "act_approval",
+        "organisation": "example.com",
+        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+        "requester": {
+          "kind": "identity",
+          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
+        },
+        "enforcer": {
+          "audience": "https://app.aweb.example"
+        },
+        "definition": {
+          "id": "owner_act.sign",
+          "version": 1,
+          "sha256": "bc4a5d84e9eaf6a1da42da7bb52f4b0e203a5ba818062ff163f4fdd8315fa33a"
+        },
+        "act": {
+          "operation": "owner_act.sign",
+          "target": {
+            "team_id": "demo:example.com",
+            "act": "hook-binding.activate-set",
+            "aud": "https://aweb.example.com",
+            "signing_sha256": "1aa05d2276db775a05e5d151dfa2c61ca715a6dbffdd38d83267261767bf3a96",
+            "facts": {
+              "binding_count": 0,
+              "bindings_sha256": "6a8c5093e8569c540f9123f2832614b8e32aeba817ec3f3f491968c595223690",
+              "installation_ids": [
+                "1b4e28ba-2fa1-4d3b-a3f5-ef19b5a7633b",
+                "9a1c3e5f-2b4d-4f60-8a1b-c2d3e4f5a6b7"
+              ]
+            }
+          },
+          "expected_revision": 3
+        },
+        "not_before": 1792497600,
+        "deadline": 1792497900,
+        "nonce": {
+          "kid": "k1",
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "accept": false,
+      "expected_error": "definition_invalid"
+    },
+    {
+      "id": "activate-set-binding-count-over-bound",
+      "owner_act_set_case": "binding_count_over_bound",
+      "request": {
+        "version": 1,
+        "purpose": "act_approval",
+        "organisation": "example.com",
+        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+        "requester": {
+          "kind": "identity",
+          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
+        },
+        "enforcer": {
+          "audience": "https://app.aweb.example"
+        },
+        "definition": {
+          "id": "owner_act.sign",
+          "version": 1,
+          "sha256": "bc4a5d84e9eaf6a1da42da7bb52f4b0e203a5ba818062ff163f4fdd8315fa33a"
+        },
+        "act": {
+          "operation": "owner_act.sign",
+          "target": {
+            "team_id": "demo:example.com",
+            "act": "hook-binding.activate-set",
+            "aud": "https://aweb.example.com",
+            "signing_sha256": "f85f84913b0b483fa89475b376e1d4f4dfa5bc0d2665368cf80a5e34ad95911b",
+            "facts": {
+              "binding_count": 257,
+              "bindings_sha256": "6a8c5093e8569c540f9123f2832614b8e32aeba817ec3f3f491968c595223690",
+              "installation_ids": [
+                "1b4e28ba-2fa1-4d3b-a3f5-ef19b5a7633b",
+                "9a1c3e5f-2b4d-4f60-8a1b-c2d3e4f5a6b7"
+              ]
+            }
+          },
+          "expected_revision": 3
+        },
+        "not_before": 1792497600,
+        "deadline": 1792497900,
+        "nonce": {
+          "kid": "k1",
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "accept": false,
+      "expected_error": "definition_invalid"
+    },
+    {
+      "id": "activate-set-bindings-sha256-uppercase",
+      "owner_act_set_case": "bindings_sha256_uppercase",
+      "request": {
+        "version": 1,
+        "purpose": "act_approval",
+        "organisation": "example.com",
+        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+        "requester": {
+          "kind": "identity",
+          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
+        },
+        "enforcer": {
+          "audience": "https://app.aweb.example"
+        },
+        "definition": {
+          "id": "owner_act.sign",
+          "version": 1,
+          "sha256": "bc4a5d84e9eaf6a1da42da7bb52f4b0e203a5ba818062ff163f4fdd8315fa33a"
+        },
+        "act": {
+          "operation": "owner_act.sign",
+          "target": {
+            "team_id": "demo:example.com",
+            "act": "hook-binding.activate-set",
+            "aud": "https://aweb.example.com",
+            "signing_sha256": "d271cccbf75ad6cb536e2c336149a038587cfc59afa1c02171f452e1a76e7d19",
+            "facts": {
+              "binding_count": 3,
+              "bindings_sha256": "ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789",
+              "installation_ids": [
+                "1b4e28ba-2fa1-4d3b-a3f5-ef19b5a7633b",
+                "9a1c3e5f-2b4d-4f60-8a1b-c2d3e4f5a6b7"
+              ]
+            }
+          },
+          "expected_revision": 3
+        },
+        "not_before": 1792497600,
+        "deadline": 1792497900,
+        "nonce": {
+          "kid": "k1",
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "accept": false,
+      "expected_error": "definition_invalid"
+    },
+    {
+      "id": "activate-set-missing-bindings-sha256",
+      "owner_act_set_case": "missing_bindings_sha256",
+      "request": {
+        "version": 1,
+        "purpose": "act_approval",
+        "organisation": "example.com",
+        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+        "requester": {
+          "kind": "identity",
+          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
+        },
+        "enforcer": {
+          "audience": "https://app.aweb.example"
+        },
+        "definition": {
+          "id": "owner_act.sign",
+          "version": 1,
+          "sha256": "bc4a5d84e9eaf6a1da42da7bb52f4b0e203a5ba818062ff163f4fdd8315fa33a"
+        },
+        "act": {
+          "operation": "owner_act.sign",
+          "target": {
+            "team_id": "demo:example.com",
+            "act": "hook-binding.activate-set",
+            "aud": "https://aweb.example.com",
+            "signing_sha256": "2c788b1154334170f7a6ecfe2dd66d53fee10b01aedf6156629ecac80068f140",
+            "facts": {
+              "binding_count": 3,
+              "installation_ids": [
+                "1b4e28ba-2fa1-4d3b-a3f5-ef19b5a7633b",
+                "9a1c3e5f-2b4d-4f60-8a1b-c2d3e4f5a6b7"
+              ]
+            }
+          },
+          "expected_revision": 3
+        },
+        "not_before": 1792497600,
+        "deadline": 1792497900,
+        "nonce": {
+          "kid": "k1",
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "accept": false,
+      "expected_error": "definition_invalid"
+    },
+    {
+      "id": "activate-set-extra-member",
+      "owner_act_set_case": "extra_member",
+      "request": {
+        "version": 1,
+        "purpose": "act_approval",
+        "organisation": "example.com",
+        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+        "requester": {
+          "kind": "identity",
+          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
+        },
+        "enforcer": {
+          "audience": "https://app.aweb.example"
+        },
+        "definition": {
+          "id": "owner_act.sign",
+          "version": 1,
+          "sha256": "bc4a5d84e9eaf6a1da42da7bb52f4b0e203a5ba818062ff163f4fdd8315fa33a"
+        },
+        "act": {
+          "operation": "owner_act.sign",
+          "target": {
+            "team_id": "demo:example.com",
+            "act": "hook-binding.activate-set",
+            "aud": "https://aweb.example.com",
+            "signing_sha256": "4d37f74c4adc0854b3aff43e4b6c0dad79e626af892b913133c2f14116b38368",
+            "facts": {
+              "binding_count": 3,
+              "binding_id": "6f9619ff-8b86-4011-b42d-00c04fc964ff",
+              "bindings_sha256": "6a8c5093e8569c540f9123f2832614b8e32aeba817ec3f3f491968c595223690",
+              "installation_ids": [
+                "1b4e28ba-2fa1-4d3b-a3f5-ef19b5a7633b",
+                "9a1c3e5f-2b4d-4f60-8a1b-c2d3e4f5a6b7"
+              ]
+            }
+          },
+          "expected_revision": 3
+        },
+        "not_before": 1792497600,
+        "deadline": 1792497900,
+        "nonce": {
+          "kid": "k1",
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "accept": false,
+      "expected_error": "definition_invalid"
+    },
+    {
       "id": "revoke-carries-digest",
       "request": {
         "version": 1,
@@ -309,7 +878,7 @@
         "definition": {
           "id": "owner_act.sign",
           "version": 1,
-          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
+          "sha256": "bc4a5d84e9eaf6a1da42da7bb52f4b0e203a5ba818062ff163f4fdd8315fa33a"
         },
         "act": {
           "operation": "owner_act.sign",
@@ -359,7 +928,7 @@
         "definition": {
           "id": "owner_act.sign",
           "version": 1,
-          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
+          "sha256": "bc4a5d84e9eaf6a1da42da7bb52f4b0e203a5ba818062ff163f4fdd8315fa33a"
         },
         "act": {
           "operation": "owner_act.sign",
@@ -408,13 +977,13 @@
         "definition": {
           "id": "owner_act.sign",
           "version": 1,
-          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
+          "sha256": "bc4a5d84e9eaf6a1da42da7bb52f4b0e203a5ba818062ff163f4fdd8315fa33a"
         },
         "act": {
           "operation": "owner_act.sign",
           "target": {
             "team_id": "demo:example.com",
-            "act": "hook-binding.activate-set",
+            "act": "app-role.revoke",
             "aud": "https://aweb.example.com",
             "signing_sha256": "aab211271932cd1eaec632e9b219c864364524492e25f6f55dc82c55458f82d8",
             "app_id": "logs",
@@ -457,7 +1026,7 @@
         "definition": {
           "id": "owner_act.sign",
           "version": 1,
-          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
+          "sha256": "bc4a5d84e9eaf6a1da42da7bb52f4b0e203a5ba818062ff163f4fdd8315fa33a"
         },
         "act": {
           "operation": "owner_act.sign",
@@ -507,7 +1076,7 @@
         "definition": {
           "id": "owner_act.sign",
           "version": 1,
-          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
+          "sha256": "bc4a5d84e9eaf6a1da42da7bb52f4b0e203a5ba818062ff163f4fdd8315fa33a"
         },
         "act": {
           "operation": "owner_act.sign",
@@ -556,7 +1125,7 @@
         "definition": {
           "id": "owner_act.sign",
           "version": 1,
-          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
+          "sha256": "bc4a5d84e9eaf6a1da42da7bb52f4b0e203a5ba818062ff163f4fdd8315fa33a"
         },
         "act": {
           "operation": "owner_act.sign",
@@ -607,7 +1176,7 @@
         "definition": {
           "id": "owner_act.sign",
           "version": 1,
-          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
+          "sha256": "bc4a5d84e9eaf6a1da42da7bb52f4b0e203a5ba818062ff163f4fdd8315fa33a"
         },
         "act": {
           "operation": "owner_act.sign",
@@ -658,7 +1227,7 @@
         "definition": {
           "id": "owner_act.sign",
           "version": 1,
-          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
+          "sha256": "bc4a5d84e9eaf6a1da42da7bb52f4b0e203a5ba818062ff163f4fdd8315fa33a"
         },
         "act": {
           "operation": "owner_act.sign",
@@ -708,7 +1277,7 @@
         "definition": {
           "id": "owner_act.sign",
           "version": 1,
-          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
+          "sha256": "bc4a5d84e9eaf6a1da42da7bb52f4b0e203a5ba818062ff163f4fdd8315fa33a"
         },
         "act": {
           "operation": "owner_act.sign",
@@ -758,7 +1327,7 @@
         "definition": {
           "id": "owner_act.sign",
           "version": 1,
-          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
+          "sha256": "bc4a5d84e9eaf6a1da42da7bb52f4b0e203a5ba818062ff163f4fdd8315fa33a"
         },
         "act": {
           "operation": "owner_act.sign",
@@ -808,7 +1377,7 @@
         "definition": {
           "id": "owner_act.sign",
           "version": 1,
-          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
+          "sha256": "bc4a5d84e9eaf6a1da42da7bb52f4b0e203a5ba818062ff163f4fdd8315fa33a"
         },
         "act": {
           "operation": "owner_act.sign",
@@ -858,7 +1427,7 @@
         "definition": {
           "id": "owner_act.sign",
           "version": 1,
-          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
+          "sha256": "bc4a5d84e9eaf6a1da42da7bb52f4b0e203a5ba818062ff163f4fdd8315fa33a"
         },
         "act": {
           "operation": "owner_act.sign",
@@ -907,7 +1476,7 @@
         "definition": {
           "id": "owner_act.sign",
           "version": 1,
-          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
+          "sha256": "bc4a5d84e9eaf6a1da42da7bb52f4b0e203a5ba818062ff163f4fdd8315fa33a"
         },
         "act": {
           "operation": "team.owner_act.sign",
@@ -957,7 +1526,7 @@
         "definition": {
           "id": "owner_act.sign",
           "version": 1,
-          "sha256": "b99fc7f4eeec944b1a9eb9107282a730d854d7aec38894f828a12f0ab7dd0960"
+          "sha256": "bc4a5d84e9eaf6a1da42da7bb52f4b0e203a5ba818062ff163f4fdd8315fa33a"
         },
         "act": {
           "operation": "owner_act.sign",
@@ -975,6 +1544,149 @@
               "catalog_id": "aweb.hooks",
               "catalog_version": 1,
               "digest": "sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+            }
+          },
+          "expected_revision": 3
+        },
+        "not_before": 1792497600,
+        "deadline": 1792497900,
+        "nonce": {
+          "kid": "k1",
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "accept": false,
+      "expected_error": "team_organisation_mismatch"
+    },
+    {
+      "id": "activate-set-names-an-app",
+      "request": {
+        "version": 1,
+        "purpose": "act_approval",
+        "organisation": "example.com",
+        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+        "requester": {
+          "kind": "identity",
+          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
+        },
+        "enforcer": {
+          "audience": "https://app.aweb.example"
+        },
+        "definition": {
+          "id": "owner_act.sign",
+          "version": 1,
+          "sha256": "bc4a5d84e9eaf6a1da42da7bb52f4b0e203a5ba818062ff163f4fdd8315fa33a"
+        },
+        "act": {
+          "operation": "owner_act.sign",
+          "target": {
+            "team_id": "demo:example.com",
+            "act": "hook-binding.activate-set",
+            "aud": "https://aweb.example.com",
+            "signing_sha256": "2c87c99278e5c57463ea8bd9f91895f5bfd27bec760480394aed63569d51bea2",
+            "facts": {
+              "binding_count": 2,
+              "bindings_sha256": "0a5b520c663637bf3e13ee91933ee12d4765bd8333a48c930e96c26684a8703b",
+              "installation_ids": [
+                "1b4e28ba-2fa1-4d3b-a3f5-ef19b5a7633b"
+              ]
+            },
+            "app_id": "secrets"
+          },
+          "expected_revision": 3
+        },
+        "not_before": 1792497600,
+        "deadline": 1792497900,
+        "nonce": {
+          "kid": "k1",
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "accept": false,
+      "expected_error": "definition_invalid"
+    },
+    {
+      "id": "activate-set-with-binding-facts",
+      "request": {
+        "version": 1,
+        "purpose": "act_approval",
+        "organisation": "example.com",
+        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+        "requester": {
+          "kind": "identity",
+          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
+        },
+        "enforcer": {
+          "audience": "https://app.aweb.example"
+        },
+        "definition": {
+          "id": "owner_act.sign",
+          "version": 1,
+          "sha256": "bc4a5d84e9eaf6a1da42da7bb52f4b0e203a5ba818062ff163f4fdd8315fa33a"
+        },
+        "act": {
+          "operation": "owner_act.sign",
+          "target": {
+            "team_id": "demo:example.com",
+            "act": "hook-binding.activate-set",
+            "aud": "https://aweb.example.com",
+            "signing_sha256": "2c87c99278e5c57463ea8bd9f91895f5bfd27bec760480394aed63569d51bea2",
+            "facts": {
+              "binding_id": "6f9619ff-8b86-4011-b42d-00c04fc964ff",
+              "hook": "post-secret-use-hook",
+              "kind": "registration",
+              "catalog_id": "aweb.hooks",
+              "catalog_version": 1,
+              "digest": "sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+            }
+          },
+          "expected_revision": 3
+        },
+        "not_before": 1792497600,
+        "deadline": 1792497900,
+        "nonce": {
+          "kid": "k1",
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "accept": false,
+      "expected_error": "definition_invalid"
+    },
+    {
+      "id": "activate-set-team-of-another-organisation",
+      "request": {
+        "version": 1,
+        "purpose": "act_approval",
+        "organisation": "example.com",
+        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+        "requester": {
+          "kind": "identity",
+          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
+        },
+        "enforcer": {
+          "audience": "https://app.aweb.example"
+        },
+        "definition": {
+          "id": "owner_act.sign",
+          "version": 1,
+          "sha256": "bc4a5d84e9eaf6a1da42da7bb52f4b0e203a5ba818062ff163f4fdd8315fa33a"
+        },
+        "act": {
+          "operation": "owner_act.sign",
+          "target": {
+            "team_id": "backend:other.example",
+            "act": "hook-binding.activate-set",
+            "aud": "https://aweb.example.com",
+            "signing_sha256": "2c87c99278e5c57463ea8bd9f91895f5bfd27bec760480394aed63569d51bea2",
+            "facts": {
+              "binding_count": 2,
+              "bindings_sha256": "0a5b520c663637bf3e13ee91933ee12d4765bd8333a48c930e96c26684a8703b",
+              "installation_ids": [
+                "1b4e28ba-2fa1-4d3b-a3f5-ef19b5a7633b"
+              ]
             }
           },
           "expected_revision": 3
