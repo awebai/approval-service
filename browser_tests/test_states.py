@@ -229,15 +229,24 @@ def test_the_enrolment_confirmation_button_follows_what_it_confirms(page):
 
 def test_an_ended_session_leaves_the_sign_in_page_with_its_refusal(page):
     sign_in = text(page, "#status")
+    # A pending action whose call meets an ended session, through the page's own run().
     call(
         page,
-        "p.showSignedIn(args[0]); p.showOutcome(args[1], 'deny'); p.showRequests({requests: [args[1], args[1]]}, () => {});"
-        " p.showSignedOut(); p.showFailure('session_expired', 'example.com');",
+        "p.showSignedIn(args[0]); p.showOutcome(args[1], 'deny');"
+        " p.showRequests({requests: [args[1], args[1]]}, () => p.run(async () => { throw new Error('session_expired'); }));",
         {"person": PERSON, "organisation": "example.com"},
         owner_item("designate-human-reader"),
     )
+    page.get_by_role("button", name="Cancel").click()
+    page.locator("#failure").wait_for()
     assert text(page, "#status") == sign_in
-    assert page.locator("#login").is_visible()
     assert text(page, "#failure p") == "You were signed out. Sign in again."
     for gone in ("#identity", "#outcome", "#count", "#requests article"):
         assert not page.locator(gone).is_visible(), gone
+    # Sign in is back, and the keyboard reaches it after the refusal's details.
+    page.locator("main > h1").click()
+    walked = []
+    for _ in range(3):
+        page.keyboard.press("Tab")
+        walked.append(page.evaluate("document.activeElement.textContent"))
+    assert walked[:2] == ["Technical details", "Sign in with an approval key"]

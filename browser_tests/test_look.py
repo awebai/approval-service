@@ -104,7 +104,7 @@ def expose(page):
     page.add_script_tag(
         type="module",
         content=files("approval_service").joinpath("assets/app.mjs").read_text()
-        + "\nwindow.awsign = {display, showFailure, showOutcome, showRequests, showSignedIn, showSignedOut, showEnrolment};",
+        + "\nwindow.awsign = {display, showFailure, showOutcome, showRequests, showSignedIn, showSignedOut, showEnrolment, run};",
     )
     page.wait_for_function("typeof window.awsign === 'object'")
 
