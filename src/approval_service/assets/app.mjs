@@ -183,7 +183,6 @@ function showSignedOut() {
   outcome.hidden = true; count.hidden = true; list.replaceChildren();
 }
 function showSignedIn(body) {
-  login.hidden = true;
   status.textContent = WORDS.signedIn(body.organisation);
   identity.querySelector('code').textContent = body.person; identity.hidden = false;
 }
@@ -230,8 +229,6 @@ function showEnrolment(step, where, confirmation) {
 async function refresh(answered) {
   const response = await fetch('/browser/pending', {credentials: 'same-origin'});
   const body = await response.json();
-  // The sign-in button is for a person who is not signed in, and only them.
-  login.hidden = response.ok;
   if (!response.ok) throw new Error(body.error?.code ?? 'sign_in_again');
   organisation = body.organisation;
   showSignedIn(body);
