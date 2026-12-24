@@ -5,6 +5,8 @@ const list = document.querySelector('#requests');
 let csrf;
 let enrollment;
 const locator = decodeURIComponent(location.hash.slice(1));
+// The enrolment page is its route, from the first call on, before its form is shown.
+const enrolling = location.pathname === '/enroll';
 function bytes(text) {
   const raw = atob(text.replaceAll('-', '+').replaceAll('_', '/'));
   return Uint8Array.from(raw, ch => ch.charCodeAt(0));
@@ -159,7 +161,7 @@ const signIn = status.textContent;
 // What the page shows. Each takes the data it shows and nothing else, so every state can be drawn alone.
 function showFailure(code, where) {
   // On an enrolment page nobody is signed in: an ended window means opening the link again.
-  const name = family(code) === 'signed_out' && !enrolment.hidden ? 'too_long' : family(code);
+  const name = family(code) === 'signed_out' && enrolling ? 'too_long' : family(code);
   const sentence = document.createElement('p'); sentence.textContent = REFUSALS[name](where);
   const details = document.createElement('details');
   const summary = document.createElement('summary'); summary.textContent = WORDS.technical;
@@ -247,7 +249,7 @@ async function run(action) {
   failure.hidden = true; outcome.hidden = true;
   try { await action(); } catch (error) {
     const code = error.name === 'Error' ? error.message : error.name;
-    if (family(code) === 'signed_out' && enrolment.hidden) showSignedOut();
+    if (family(code) === 'signed_out' && !enrolling) showSignedOut();
     showFailure(code, organisation);
   }
 }
@@ -263,7 +265,7 @@ async function confirmationOptions() {
   organisation = enrollment.organisation;
   return post('/browser/enrollment/confirmation/options', {locator, csrf: enrollment.csrf});
 }
-if (location.pathname === '/enroll' && locator) {
+if (enrolling && locator) {
   login.hidden = true; status.textContent = '';
   run(async () => {
     let options;
