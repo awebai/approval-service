@@ -498,6 +498,8 @@ async def test_signed_http_enrollment_approval_and_foreign_organisation_fences(
             response = await client.get("/browser/pending")
             assert response.status_code == 200, response.text
             assert response.json()["requests"] == []
+            # The page says "Signed in to" this organization, from the login's trust read.
+            assert response.json()["organisation"] == org_a
             denied = await client.post(
                 "/browser/approval/options",
                 json={"locator": hidden["locator"], "csrf": session["csrf"]},

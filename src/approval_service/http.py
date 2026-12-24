@@ -524,7 +524,11 @@ def create_app(store, *, public, origin, rp_id, grading, requests_per_ip=600):
             )
         await current_session(request)
         Ceremonies._bounds(int(time.time()), trust=trust, session=session)
-        return {"person": trust.person, "requests": result}
+        return {
+            "person": trust.person,
+            "organisation": trust.organisation,
+            "requests": result,
+        }
 
     @app.post("/browser/approval/options")
     async def approval_options(request: Request):
