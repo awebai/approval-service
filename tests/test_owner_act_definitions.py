@@ -111,6 +111,25 @@ def test_fixed_displays_are_unchanged():
     assert render_display(r) == definition("human.add")["display"]
 
 
+def test_an_enrolment_confirmation_reads_as_a_question_about_your_keys():
+    r = next(
+        c
+        for c in json.loads(
+            (
+                Path(__file__).parents[1] / "vectors/enforcer-requester-v1.json"
+            ).read_text()
+        )["cases"]
+        if c["id"] == "creation-is-not-effect"
+    )["request"]
+    shown = render_display(r)
+    assert shown["heading"] == "Confirm your approval keys for customer.example?"
+    assert shown["consequence"] == (
+        "The keys you just registered become the keys you approve with in customer.example."
+    )
+    assert shown["action"] == "Confirm with your key"
+    assert shown["fields"] == [{"label": "Organization", "value": "customer.example"}]
+
+
 ACTIONS = {
     "owner_act.sign": "team.owner_act.sign",
     "human.add": "organisation.human.add",

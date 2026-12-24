@@ -209,6 +209,8 @@ async def confirmed_person(
     browser = await service.browser_options(started["locator"])
     assert browser["csrf"] != previous_csrf
     options = await service.confirmation_options(started["locator"], browser["csrf"])
+    # The page shows the definition's own words for what the key will sign.
+    assert options["rendered"]["action"] == "Confirm with your key"
     assert options["challenge"] == encode(
         hashlib.sha256(domain("request") + canonical(r)).digest()
     )
