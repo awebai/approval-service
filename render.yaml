@@ -11,6 +11,10 @@
 # the RP ID is written into every enrolment. Replace <awsign-host> with the
 # decided host before the first deployment, and never afterwards.
 #
+# The image is the release record's digest (docs/HOSTED.md section 8).
+# Replace <digest> with it in a reviewed change on every deployment, the
+# same way <awsign-host> is replaced once; a tag or a bare name is never used.
+#
 # Render sets PORT; the image listens on it on every interface, and runs
 # `awsign migrate` before each start.
 services:
@@ -18,7 +22,7 @@ services:
     name: awsign
     runtime: image
     image:
-      url: ghcr.io/awebai/awsign
+      url: ghcr.io/awebai/awsign@sha256:<digest>
     region: virginia
     plan: starter
     numInstances: 1

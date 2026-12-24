@@ -254,7 +254,10 @@ both.**
    file, a log or a message.
 4. The disk and its metadata ([section 6](#6-hardware-grading-and-the-metadata-disk)).
 5. The web service with the settings above, from the release image by digest.
-   Its first start migrates and serves.
+   Its first start migrates and serves. If the secret file is missing or not
+   readable by the service's user (UID 10001), the start refuses with
+   `AWSIGN_DATABASE_URL_FILE cannot be read` in the log: fix the file, never the
+   user.
 6. The custom domain and its DNS record; wait until Render shows it verified.
 7. Read back, below.
 
@@ -303,14 +306,14 @@ release record: the image digest, the tag and the commit. Check the image
 before deploying it:
 
 ```sh
-for platform in linux/amd64 linux/arm64; do
-  docker pull --platform "$platform" 'ghcr.io/awebai/awsign@sha256:<digest>' >/dev/null
-  docker image inspect 'ghcr.io/awebai/awsign@sha256:<digest>' \
-    --format '{{index .Config.Labels "org.opencontainers.image.revision"}}'
-done
+docker buildx imagetools inspect 'ghcr.io/awebai/awsign@sha256:<digest>' \
+  --format '{{range $platform, $image := .Image}}{{$platform}} {{index $image.Config.Labels "org.opencontainers.image.revision"}}{{"\n"}}{{end}}'
 ```
 
-Every platform's revision must be the record's commit.
+It prints one line per platform, read from the registry, not the local image
+store. There must be exactly `linux/amd64` and `linux/arm64`, each with the
+record's commit. Then write the digest into `render.yaml` in a reviewed
+change: that file and the release record must name the same image.
 
 The first publication creates the `awsign` package in the organisation's
 registry as private; its owner makes it public once, so Render needs no
