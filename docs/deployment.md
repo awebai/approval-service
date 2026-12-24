@@ -91,8 +91,7 @@ and whether enrollment is ready. The service health composition must expose
 these facts to its deployment monitor. Independently, run this command at least
 hourly under the operator's existing monitor/scheduler and alert on exit 1
 (installation or check failed). Exit 2 means verified but expiring: report it,
-do not alert on it. The intermediate CRL is reissued daily with seven-day
-validity, so every fresh pin starts inside the warning:
+do not alert on it (the warning window is above):
 
 ```sh
 uv run python -m approval_service.metadata_cache --check \

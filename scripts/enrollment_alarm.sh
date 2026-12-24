@@ -6,8 +6,7 @@
 #   loaded metadata has at least 72 hours left.
 # Exit 1: anything else (no answer, non-200 such as 503, reload_error, or
 #   under 72 hours left: a landed renewal that was never installed).
-# The seven-day expiry warning is not an alarm: the intermediate CRL is valid
-# for seven days, so every fresh pin starts inside it (docs/deployment.md).
+# The expiry warning itself is not an alarm (docs/deployment.md).
 set -uo pipefail
 url=${1:?usage: enrollment_alarm.sh <URL of /health/enrollment>}
 body=$(mktemp)
