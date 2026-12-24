@@ -9,6 +9,7 @@ import json
 import pytest
 from playwright.sync_api import sync_playwright
 from test_look import (  # noqa: F401  (origin is a fixture)
+    ASKED,
     PERSON,
     confirmation_item,
     expose,
@@ -354,3 +355,22 @@ def test_a_request_changed_since_it_was_shown_is_shown_again_before_any_key_prom
         )["expected_revision"]
         == (changed["request"]["act"]["expected_revision"])
     )
+
+
+def test_a_team_member_request_says_who_asked_before_the_buttons(page):
+    item = {**owner_item("designate-human-reader"), "asked_by": ASKED}
+    call(page, "p.showRequests({requests: [args[0]]}, () => {});", item)
+    article = page.locator("#requests article")
+    asked = article.get_by_text("Asked by ana in demo", exact=True)
+    code = article.locator(".check-code").bounding_box()
+    button = article.locator(".actions button").first.bounding_box()
+    assert code["y"] < asked.bounding_box()["y"] < button["y"]
+
+
+def test_a_request_without_a_verified_asker_says_nothing_about_who_asked(page):
+    call(
+        page,
+        "p.showRequests({requests: [args[0]]}, () => {});",
+        owner_item("designate-human-reader"),
+    )
+    assert page.locator("#requests .asked").count() == 0

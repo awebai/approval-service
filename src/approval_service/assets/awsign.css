@@ -291,6 +291,12 @@ button:hover {
   font-size: var(--text);
 }
 
+/* Who asks, when the service verified it: quieter than what the act does. */
+#requests article > p.asked {
+  color: var(--muted-foreground);
+  font-size: var(--text);
+}
+
 /* The facts: the label above its value on a phone, beside it on a desk. */
 #requests article dl {
   display: grid;

@@ -7,7 +7,11 @@ import pytest
 from awid.did import did_from_public_key, generate_keypair
 from awid.signing import canonical_json_bytes, sign_message
 
-from approval_service.requester import CertificateObservation, admit_team_member
+from approval_service.requester import (
+    CertificateObservation,
+    admit_team_member,
+    asked_by,
+)
 from approval_service.verify import Refused
 
 
@@ -123,3 +127,29 @@ def test_exact_namespace_member_and_status_refusals(fault):
             observation=observation,
             now=now,
         )
+
+
+def test_asked_by_reads_the_admitted_team_certificate_for_a_team_member_only():
+    desc, header, _ = world()
+    admission = {"team_certificate": header, "id_chain": []}
+    assert asked_by({"requester": desc}, admission) == {
+        "alias": "agent",
+        "team": "private",
+    }
+    # Nothing verified, nothing said: no admission, or a requester whose certificate was never checked.
+    assert asked_by({"requester": desc}, None) is None
+    identity = {"kind": "identity", "id": "did:aw:someone", "key": desc["key"]}
+    assert asked_by({"requester": identity}, admission) is None
+    controller = {
+        "kind": "namespace_controller",
+        "namespace": "tenant.example",
+        "key": desc["key"],
+    }
+    assert asked_by({"requester": controller}, admission) is None
+
+
+def test_asked_by_refuses_a_certificate_that_is_not_the_requesters():
+    desc, header, _ = world()
+    other = {**desc, "certificate_id": "cert-2"}
+    with pytest.raises(Refused, match="requester_certificate_mismatch"):
+        asked_by({"requester": other}, {"team_certificate": header, "id_chain": []})

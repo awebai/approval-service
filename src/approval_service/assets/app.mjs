@@ -54,6 +54,11 @@ function rendered(item) {
     const note = document.createElement('p'); note.textContent = r.check_code.note;
     code.append(label, value, note); box.append(code);
   }
+  // Who asks, only when the service verified it: a team member's alias and team.
+  if (item.asked_by) {
+    const asked = document.createElement('p'); asked.className = 'asked';
+    asked.textContent = WORDS.askedBy(item.asked_by); box.append(asked);
+  }
   box.append(actions());
   const facts = document.createElement('dl');
   for (const field of r.fields) {
@@ -102,6 +107,7 @@ const WORDS = {
   count: (at, of) => `${at} of ${of}`,
   approved: heading => `Approved: ${heading.replace(/\?$/, '')}.`,
   canceled: 'Canceled. Nothing was changed.',
+  askedBy: ({alias, team}) => `Asked by ${alias} in ${team}`,
   changed: 'This request changed while you were reading it. Nothing was confirmed. Read it again before you confirm.',
   enrol: organisation => `An approval key is a passkey or security key you use to approve changes in ${organisation}. Register one now; a second is a spare in case you lose the first.`,
   registered: 'Key registered. Register a second one if you have it. Then the person who sent you the link has to continue. Keep the link: you come back to it to confirm.',
