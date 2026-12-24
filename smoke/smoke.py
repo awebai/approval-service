@@ -346,6 +346,14 @@ async def status_after(page, button):
             await asyncio.sleep(0.2)
 
 
+async def failure_after(page, button=None):
+    """A refusal is shown in #failure, its code under Technical details; the code is returned."""
+    if button is not None:
+        await page.locator(button).click()
+    await page.locator("#failure").wait_for(timeout=TIMEOUT * 1000)
+    return await page.locator("#failure code").text_content()
+
+
 async def journey(stack: AsyncExitStack):
     work = ARTIFACTS / "work"
     work.mkdir(parents=True)
@@ -571,9 +579,9 @@ async def journey(stack: AsyncExitStack):
         return found["authenticatorId"]
 
     # 1. An enrolment link that names no enrolment.
+    # The page opens the link at once, so the refusal comes without a click.
     await page.goto(f"{origin}/enroll#{encode(secrets.token_bytes(16))}")
-    await screens.keep("enroll-page-unknown-link")
-    await status_after(page, "#register")
+    await failure_after(page)
     await screens.keep("refused-unknown-enrolment-link")
 
     intent = intent_for(certificate, person_key, root_seed, origin, rp_id)
@@ -589,9 +597,10 @@ async def journey(stack: AsyncExitStack):
     # 2. An attested security key, refused while hardware metadata is not loaded.
     attested = await authenticator()
     await page.goto(f"{origin}/enroll#{locator}")
+    await page.locator("#register").wait_for(timeout=TIMEOUT * 1000)
     await screens.keep("enroll-page")
-    await status_after(page, "#register")
-    status = await screens.keep("refused-attested-key-without-metadata")
+    status = await failure_after(page, "#register")
+    await screens.keep("refused-attested-key-without-metadata")
     assert "snapshot_unavailable" in status, status
     await cdp.send("WebAuthn.removeVirtualAuthenticator", {"authenticatorId": attested})
 
@@ -649,9 +658,8 @@ async def journey(stack: AsyncExitStack):
     )
     assert answer["state"] == "pending", answer
 
-    # 4. The person confirms the enrolment the issuer prepared.
+    # 4. The person confirms the enrolment the issuer prepared: the same link now opens on it.
     await page.goto(f"{origin}/enroll#{locator}")
-    await page.locator("#confirm").click()
     await page.get_by_text("Confirm with your key").wait_for(timeout=TIMEOUT * 1000)
     await screens.keep("confirm-enrolment")
     await status_after(page, "text=Confirm with your key")
@@ -667,7 +675,7 @@ async def journey(stack: AsyncExitStack):
     # 5. Sign-in before the issuer activates the enrolment.
     await page.goto(origin + "/")
     await screens.keep("sign-in-page")
-    await status_after(page, "#login")
+    await failure_after(page, "#login")
     await screens.keep("refused-sign-in-before-activation")
 
     await commit_identity(registry_client, certificate, person_seed)

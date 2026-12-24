@@ -96,72 +96,79 @@ def fixed_item():
     }
 
 
-# The buttons refresh() puts in a request, with the renderer's own words for it.
-APPEND = """items => {
-  const list = document.querySelector('#requests');
-  list.replaceChildren();
-  for (const item of items) {
-    const box = window.renderApprovalForTest(item);
-    const words = item.rendered?.action ? [item.rendered.action, 'Cancel'] : ['Approve', 'Deny'];
-    for (const text of words) {
-      const button = document.createElement('button'); button.textContent = text;
-      box.querySelector('.actions').append(button);
-    }
-    list.append(box);
-  }
-  document.querySelector('#status').textContent = 'Signed in as did:aw:2Uq51iFVLnqmgbVY3vLZtMD5PR87';
-}"""
-
-
-# The enrolment confirmation as the Confirm button's handler shows it: the request, then its button.
-CONFIRMATION = """item => {
-  const list = document.querySelector('#requests');
-  list.replaceChildren(window.renderApprovalForTest(item));
-  const button = document.createElement('button'); button.textContent = 'Confirm with your key'; list.append(button);
-}"""
+PERSON = "did:aw:2Uq51iFVLnqmgbVY3vLZtMD5PR87"
 
 
 def expose(page):
-    # The renderer is private to the module; expose it, as test_display.py does, and change nothing else.
+    """The page's drawing functions are private to its module; expose them, as test_display.py does."""
     page.add_script_tag(
         type="module",
         content=files("approval_service").joinpath("assets/app.mjs").read_text()
-        + "\nwindow.renderApprovalForTest = display;",
+        + "\nwindow.awsign = {display, showFailure, showOutcome, showRequests, showSignedIn, showSignedOut, showEnrolment, run};",
     )
-    page.wait_for_function("typeof window.renderApprovalForTest === 'function'")
+    page.wait_for_function("typeof window.awsign === 'object'")
+
+
+def draw(page, script, *args):
+    page.evaluate(
+        f"([a, b, c]) => {{ const p = window.awsign; {script} }}",
+        list(args) + [None] * (3 - len(args)),
+    )
+
+
+def confirmation_item():
+    item = fixed_item()
+    item["display"] = definition("enrollment.confirm")["display"]
+    item.pop("rendered")
+    return item
 
 
 def views(origin, page):
-    """Each state of the page, as the real module leaves it; yields its name once it is on the page."""
+    """Each state of the page, drawn by the page's own functions; yields its name once it is on the page."""
     page.goto(origin + "/")
     page.evaluate("document.fonts.ready")
     yield "sign in"
-    page.evaluate(
-        "document.querySelector('#status').textContent = 'enrollment_previous_unavailable'"
-    )
-    yield "refused"
-    page.goto(origin + "/enroll#an-enrolment")
-    page.evaluate("document.fonts.ready")
-    yield "enrol"
     expose(page)
-    item = fixed_item()
-    item["display"] = definition("enrollment.confirm")["display"]
-    page.evaluate(CONFIRMATION, item)
+    draw(page, "p.showFailure(a, b);", "enrollment_not_active", None)
+    yield "refused"
+    page.goto(origin + "/")
+    expose(page)
+    draw(page, "p.showEnrolment('register', a);", "example.com")
+    yield "enrol"
+    draw(page, "p.showEnrolment('registered', a);", "example.com")
+    yield "enrol, key registered"
+    page.goto(origin + "/")
+    expose(page)
+    draw(
+        page,
+        "p.showEnrolment('confirm', a, b);",
+        "customer.example",
+        confirmation_item(),
+    )
     yield "enrolment confirmation"
     page.goto(origin + "/")
     expose(page)
-    page.evaluate(APPEND, [])
-    yield "signed in, nothing pending, as after approving or cancelling"
-    page.evaluate(APPEND, [owner_item("designate-human-reader")])
-    page.locator("#requests summary").click()
-    yield "pending, with check code and technical details open"
-    page.evaluate(APPEND, [fixed_item()])
-    yield "pending, fixed definition"
-    page.evaluate(
-        APPEND,
-        [owner_item("revoke-registration"), owner_item("activate-registration")],
+    body = {"person": PERSON, "organisation": "example.com"}
+    draw(
+        page, "p.showSignedIn(a); p.showRequests({...a, requests: []}, () => {});", body
     )
-    yield "two pending"
+    yield "signed in, nothing pending"
+    draw(
+        page,
+        "p.showOutcome(b, 'approve'); p.showRequests({...a, requests: c}, () => {});",
+        body,
+        owner_item("revoke-registration"),
+        [owner_item("designate-human-reader"), owner_item("activate-registration")],
+    )
+    page.locator("#requests summary").click()
+    yield "pending, with check code and technical details open, after an approval"
+    draw(
+        page,
+        "p.showOutcome(b, 'deny'); p.showRequests({...a, requests: [b]}, () => {});",
+        body,
+        fixed_item(),
+    )
+    yield "pending, fixed definition, after a cancel"
 
 
 def context(browser, width, scheme="light"):
@@ -311,8 +318,8 @@ def test_one_filled_button_per_view_and_per_request(origin, browser, width):
                 ], view
         assert filled["sign in"] == ["Sign in with an approval key"]
         assert filled["enrol"] == ["Register a key"]
-        assert filled["pending, fixed definition"] == []
-        assert filled["enrolment confirmation"] == ["Confirm with your key"]
+        assert filled["pending, fixed definition, after a cancel"] == []
+        assert filled["enrol, key registered"] == []
     finally:
         ctx.close()
 
@@ -323,7 +330,7 @@ def test_request_reads_act_code_buttons_then_facts(origin, browser, width):
     page = ctx.new_page()
     try:
         for view in views(origin, page):
-            if view == "pending, fixed definition":
+            if view.startswith("pending, fixed definition"):
                 # What it approves and who asks (the first two names and values), then the buttons, then the rest.
                 article = page.locator("#requests article")
                 requester = article.locator(":scope > pre").nth(1).bounding_box()
@@ -393,7 +400,7 @@ def test_keyboard_meets_a_request_in_the_order_it_is_read(origin, browser, width
             walked.append(page.evaluate("document.activeElement.textContent"))
         action = owner_item("designate-human-reader")["rendered"]["action"]
         assert walked[:4] == [
-            "Sign in with an approval key",
+            "Your ID",
             action,
             "Cancel",
             "Technical details",
