@@ -40,6 +40,7 @@
   --primary-foreground: oklch(1 0 0);
   --muted-foreground: oklch(0.44 0 0);
   --subtle-foreground: oklch(0.5 0 0);
+  --destructive: oklch(0.45 0.19 25.8625);
   --mix-hover: 5.9%;
   --mix-hair: 8.5%;
 
@@ -73,6 +74,7 @@
     --primary-foreground: oklch(0.2178 0 0);
     --muted-foreground: oklch(0.78 0 0);
     --subtle-foreground: oklch(0.68 0 0);
+    --destructive: oklch(0.65 0.16 22);
     --mix-hover: 13.8%;
     --mix-hair: 11%;
   }
@@ -203,7 +205,6 @@ button:hover {
    request the button that approves it. */
 #login,
 #register,
-#requests > button,
 #requests .actions > button:first-child {
   border-color: var(--primary);
   background: var(--primary);
@@ -212,23 +213,18 @@ button:hover {
 
 #login:hover,
 #register:hover,
-#requests > button:hover,
 #requests .actions > button:first-child:hover {
   background: color-mix(in oklab, var(--primary) 88%, var(--canvas));
 }
 
-/* Where something else is the view's step, sign-in and registering become second choices. */
-main:has(#requests article) #login,
-main:has(#enrollment:not([hidden])) #login,
-main:has(#requests > button) #register {
+/* Once a key is registered, another is a second choice. */
+#register.another {
   border-color: var(--edge);
   background: transparent;
   color: var(--foreground);
 }
 
-main:has(#requests article) #login:hover,
-main:has(#enrollment:not([hidden])) #login:hover,
-main:has(#requests > button) #register:hover {
+#register.another:hover {
   background: var(--state-hover);
 }
 
@@ -378,13 +374,71 @@ main:has(#requests > button) #register:hover {
   margin-bottom: 1.5rem;
 }
 
-/* The enrolment's confirmation is shown under the enrolment, and its button after it. */
-#enrollment:not([hidden]) + #requests > article {
-  margin-top: 3rem;
-  padding-top: 2.5rem;
-  border-top: 1px solid var(--border-hairline);
+/* Who is signed in: the organization in the line above, the ID one click away. */
+#identity {
+  margin: -1rem 0 1.5rem;
+  color: var(--muted-foreground);
 }
 
-#requests > button {
-  margin-top: 1.5rem;
+#identity summary {
+  min-height: 2.75rem;
+  padding: 0.625rem 0;
+  text-decoration: underline;
+  text-decoration-color: var(--edge);
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+#identity code,
+#failure code {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--text);
+}
+
+/* What went wrong, where the person is looking: the one use of red, with a sentence that says what to do. */
+#failure {
+  max-width: 38rem;
+  margin-bottom: 1.5rem;
+  padding: 0.75rem 1rem 0.25rem;
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--destructive) 8%, var(--canvas));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--destructive) 30%, transparent);
+  color: var(--destructive);
+}
+
+#failure p {
+  font-size: var(--text-read);
+  line-height: 1.55;
+}
+
+#failure summary {
+  min-height: 2.75rem;
+  padding: 0.625rem 0;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+#failure code {
+  padding-bottom: 0.5rem;
+}
+
+/* What the last answer did, above the next request. */
+#outcome {
+  max-width: 38rem;
+  margin-bottom: 1.5rem;
+  font-size: var(--text-read);
+  line-height: 1.55;
+}
+
+/* How many wait, above the one shown. */
+#count {
+  margin-bottom: 0.5rem;
+  color: var(--muted-foreground);
+}
+
+#requests > p {
+  font-size: var(--text-read);
+  line-height: 1.55;
 }

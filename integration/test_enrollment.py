@@ -163,6 +163,8 @@ async def confirmed_person(
         observation=creation_status(intent),
     )
     browser = await service.browser_options(started["locator"])
+    # The page names the enrolment's organization from here.
+    assert browser["organisation"] == intent["intent"]["organisation"]
     assert browser["public_key"]["authenticatorSelection"]["residentKey"] == "required"
     assert (
         browser["public_key"]["authenticatorSelection"]["userVerification"]

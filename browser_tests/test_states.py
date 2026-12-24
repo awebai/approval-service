@@ -1,0 +1,226 @@
+"""Each state of the page says something a person can read, drawn by the page's own functions in Chromium.
+
+The journey that reaches these states against the real service is the image smoke's; here each state is
+drawn alone, from data shaped as the service returns it.
+"""
+
+import pytest
+from playwright.sync_api import sync_playwright
+from test_look import (  # noqa: F401  (origin is a fixture)
+    PERSON,
+    confirmation_item,
+    expose,
+    fixed_item,
+    origin,
+    owner_item,
+)
+
+
+@pytest.fixture(scope="module")
+def browser():
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True)
+        try:
+            yield browser
+        finally:
+            browser.close()
+
+
+@pytest.fixture
+def page(origin, browser):  # noqa: F811
+    context = browser.new_context(
+        viewport={"width": 390, "height": 900}, bypass_csp=True
+    )
+    page = context.new_page()
+    page.goto(origin + "/")
+    expose(page)
+    try:
+        yield page
+    finally:
+        context.close()
+
+
+def call(page, script, *args):
+    return page.evaluate(
+        f"(args) => {{ const p = window.awsign; {script} }}", list(args)
+    )
+
+
+def text(page, selector):
+    return page.locator(selector).inner_text()
+
+
+def test_a_refusal_is_a_sentence_shown_as_a_failure_with_the_code_folded(page):
+    before = text(page, "#status")
+    call(page, "p.showFailure(args[0], args[1]);", "credential_not_enrolled", None)
+    failure = page.locator("#failure")
+    assert failure.is_visible() and failure.get_attribute("role") == "alert"
+    assert failure.locator("p").inner_text() == (
+        "This key is not set up here. Use the key you enrolled. If you have never enrolled one, "
+        "you need an enrollment link first."
+    )
+    code = failure.locator("details code")
+    assert not code.is_visible()
+    failure.locator("summary").click()
+    assert code.inner_text() == "credential_not_enrolled"
+    assert text(page, "#status") == before
+
+
+@pytest.mark.parametrize(
+    "code, organisation, sentence",
+    [
+        (
+            "NotAllowedError",
+            None,
+            "The key was not used. Try again, and touch or unlock your key when the browser asks.",
+        ),
+        (
+            "enrollment_not_found",
+            None,
+            "This link no longer works. Ask the person who sent it for a new one.",
+        ),
+        (
+            "grade_insufficient",
+            "example.com",
+            "This key cannot be used for example.com. Use a different security key or passkey.",
+        ),
+        (
+            "grade_insufficient",
+            None,
+            "This key cannot be used here. Use a different security key or passkey.",
+        ),
+        (
+            "enrollment_not_active",
+            None,
+            "Your key is registered but not active yet. The person who sent you the enrollment link has to activate it.",
+        ),
+        ("session_expired", "example.com", "You were signed out. Sign in again."),
+        (
+            "request_expired",
+            "example.com",
+            "This request is no longer waiting. It expired or was already answered.",
+        ),
+        (
+            "snapshot_unavailable",
+            None,
+            "awsign cannot check this right now. Try again in a minute.",
+        ),
+        (
+            "binding_mismatch",
+            None,
+            (
+                "Something went wrong. Try again; if it keeps failing, give the code under Technical details "
+                "to the person who sent you here."
+            ),
+        ),
+    ],
+)
+def test_each_refusal_family_has_its_sentence(page, code, organisation, sentence):
+    call(page, "p.showFailure(args[0], args[1]);", code, organisation)
+    assert text(page, "#failure p") == sentence
+    assert "w3.org" not in text(page, "main")
+
+
+def test_after_approving_the_page_says_what_was_approved(page):
+    item = owner_item("designate-human-reader")
+    call(page, "p.showOutcome(args[0], 'approve');", item)
+    assert text(page, "#outcome") == (
+        "Approved: "
+        + item["rendered"]["heading"].removesuffix("?")
+        + ". "
+        + item["request"]["organisation"]
+    )
+
+
+def test_after_canceling_the_page_says_nothing_was_changed(page):
+    call(page, "p.showOutcome(args[0], 'deny');", fixed_item())
+    assert text(page, "#outcome") == "Canceled. Nothing was changed."
+
+
+def test_one_request_at_a_time_with_a_count(page):
+    waiting = [
+        owner_item("designate-human-reader"),
+        owner_item("activate-registration"),
+        owner_item("revoke-registration"),
+    ]
+    call(page, "p.showRequests({requests: args[0]}, () => {});", waiting)
+    assert page.locator("#requests article").count() == 1
+    assert text(page, "#requests h2") == waiting[0]["rendered"]["heading"]
+    assert text(page, "#count") == "1 of 3"
+    call(page, "p.showRequests({requests: args[0]}, () => {});", waiting[:1])
+    assert not page.locator("#count").is_visible()
+
+
+def test_a_request_answers_through_its_own_buttons(page):
+    item = owner_item("designate-human-reader")
+    call(
+        page,
+        "p.showRequests({requests: [args[0]]}, (item, act) => { window.answered = [item.locator, act]; });",
+        item,
+    )
+    page.get_by_role("button", name="Cancel").click()
+    assert page.evaluate("window.answered") == [item["locator"], "deny"]
+    page.get_by_role("button", name=item["rendered"]["action"]).click()
+    assert page.evaluate("window.answered") == [item["locator"], "approve"]
+
+
+def test_nothing_waiting_says_so(page):
+    call(page, "p.showRequests({requests: []}, () => {});")
+    assert text(page, "#requests") == "Nothing is waiting for your approval."
+
+
+def test_signed_in_names_the_organization_and_keeps_the_id_one_click_away(page):
+    call(
+        page,
+        "p.showSignedIn(args[0]);",
+        {"person": PERSON, "organisation": "example.com"},
+    )
+    assert text(page, "#status") == "Signed in to example.com"
+    assert not page.locator("#login").is_visible()
+    assert not page.get_by_text(PERSON).is_visible()
+    page.locator("#identity summary").click()
+    assert text(page, "#identity code") == PERSON
+
+
+def test_enrolment_shows_one_step_at_a_time(page):
+    call(page, "p.showEnrolment('register', args[0]);", "example.com")
+    assert not page.locator("#login").is_visible()
+    assert text(page, "#enrollment h2") == "Set up your approval key"
+    assert text(page, "#enrollment p") == (
+        "An approval key is a passkey or security key you use to approve changes in example.com. "
+        "Register one now; a second is a spare in case you lose the first."
+    )
+    buttons = page.locator("main button:visible")
+    assert buttons.all_inner_texts() == ["Register a key"]
+
+    call(page, "p.showEnrolment('registered', args[0]);", "example.com")
+    assert text(page, "#status") == (
+        "Key registered. Register a second one if you have it. Then the person who sent you the link has "
+        "to continue. Keep the link: you come back to it to confirm."
+    )
+    assert not page.locator("#enrollment p").is_visible()
+    assert buttons.all_inner_texts() == ["Register another key"]
+
+
+def test_the_enrolment_confirmation_button_follows_what_it_confirms(page):
+    item = confirmation_item()
+    call(
+        page, "p.showEnrolment('confirm', args[0], args[1]);", "customer.example", item
+    )
+    assert page.locator("main button:visible").all_inner_texts() == [
+        "Confirm with your key"
+    ]
+    article = page.locator("#requests article")
+    consequence = article.get_by_text(
+        item["display"]["consequence"], exact=True
+    ).bounding_box()
+    button = article.get_by_role("button", name="Confirm with your key").bounding_box()
+    rest = article.get_by_text("Exact act", exact=True).bounding_box()
+    assert consequence["y"] < button["y"] < rest["y"]
+
+    call(page, "p.showEnrolment('confirmed', args[0]);", "customer.example")
+    assert page.locator("#requests").inner_text() == ""
+    assert page.locator("main button:visible").count() == 0
+    assert text(page, "#status") == (
+        "Confirmed. The person who sent you the link has to activate your key before you can sign in with it."
+    )

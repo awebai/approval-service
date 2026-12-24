@@ -292,6 +292,7 @@ class Enrollments:
                 "public_key": self._options(row),
                 "csrf": csrf,
                 "deadline": deadline,
+                "organisation": row["organisation"],
             }
 
     async def register(self, locator, csrf, registration, extensions):

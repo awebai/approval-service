@@ -1,8 +1,12 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>awsign</title><link rel="stylesheet" href="/assets/awsign.css"><script type="module" src="/assets/app.mjs"></script>
-<body><main><h1>awsign</h1><p id="status" role="status">Use your enrolled approval key to sign in.</p>
+<body><main><h1>awsign</h1><p id="status" role="status">Sign in with your approval key to see what is waiting for you.</p>
+<details id="identity" hidden><summary>Your ID</summary><code></code></details>
+<div id="failure" role="alert" hidden></div>
+<p id="outcome" role="status" hidden></p>
 <button id="login">Sign in with an approval key</button>
-<section id="enrollment" hidden><h2>Enroll your approval key</h2><p>One key is required. A second is strongly recommended. Your issuer must activate the enrollment before you can sign in.</p>
-<button id="register">Register a key</button><button id="confirm">Confirm this enrollment</button></section>
+<section id="enrollment" hidden><h2>Set up your approval key</h2><p></p>
+<button id="register">Register a key</button></section>
+<p id="count" hidden></p>
 <section id="requests" aria-label="Pending requests"></section></main></body></html>
