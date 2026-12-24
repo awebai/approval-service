@@ -73,8 +73,8 @@ words in place, with protocol's ruling, because no deployed key holder pins it y
 The key holder's pin moves in the same release as the hash. Its frozen requests were
 re-signed only where they derive from the hash; the one-time migration script, its
 record of old values and the test that checked them were removed once it had landed
-(they are in the history). Three WebAuthn credential keys in these corpora had been generated at random and never
-kept, so their signatures could not be remade. Each was replaced by a derived test key,
+(they are in the history). Three WebAuthn credential keys in these corpora had been
+generated at random and never kept, so their signatures could not be remade. Each was replaced by a derived test key,
 `ec.derive_private_key(n, SECP256R1())`, identified here by the first six bytes of its
 old public x coordinate:
 
