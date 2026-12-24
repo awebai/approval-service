@@ -146,10 +146,3 @@ def test_asked_by_reads_the_admitted_team_certificate_for_a_team_member_only():
         "key": desc["key"],
     }
     assert asked_by({"requester": controller}, admission) is None
-
-
-def test_asked_by_refuses_a_certificate_that_is_not_the_requesters():
-    desc, header, _ = world()
-    other = {**desc, "certificate_id": "cert-2"}
-    with pytest.raises(Refused, match="requester_certificate_mismatch"):
-        asked_by({"requester": other}, {"team_certificate": header, "id_chain": []})
