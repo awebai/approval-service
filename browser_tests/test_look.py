@@ -104,7 +104,7 @@ def expose(page):
     page.add_script_tag(
         type="module",
         content=files("approval_service").joinpath("assets/app.mjs").read_text()
-        + "\nwindow.awsign = {display, showFailure, showOutcome, showRequests, showSignedIn, showSignedOut, showEnrolment, run};",
+        + "\nwindow.awsign = {display, showFailure, showOutcome, showRequests, showSignedIn, showSignedOut, showRegister, showRegistered, showConfirm, showConfirmed, refresh, run};",
     )
     page.wait_for_function("typeof window.awsign === 'object'")
 
@@ -143,16 +143,15 @@ def views(origin, page):
     yield "refused"
     page.goto(origin + "/")
     expose(page)
-    draw(page, "p.showEnrolment('register', a);", "example.com")
+    draw(page, "p.showRegister(a);", "example.com")
     yield "enrol"
-    draw(page, "p.showEnrolment('registered', a);", "example.com")
+    draw(page, "p.showRegistered();")
     yield "enrol, key registered"
     page.goto(origin + "/")
     expose(page)
     draw(
         page,
-        "p.showEnrolment('confirm', a, b);",
-        "customer.example",
+        "p.showConfirm(a);",
         confirmation_item(),
     )
     yield "enrolment confirmation"

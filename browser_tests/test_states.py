@@ -183,8 +183,24 @@ def test_signed_in_names_the_organization_and_keeps_the_id_one_click_away(page):
     assert text(page, "#identity code") == PERSON
 
 
+def test_a_refusal_that_is_not_a_sign_out_leaves_the_page_signed_in(page):
+    # This service has no database, so it answers the list with internal_error, as when its database fails.
+    call(
+        page,
+        "p.showSignedIn(args[0]); p.run(() => p.refresh());",
+        {"organisation": "customer.example", "person": PERSON},
+    )
+    page.locator("#failure").wait_for()
+    assert (
+        text(page, "#failure p")
+        == "awsign cannot check this right now. Try again in a minute."
+    )
+    assert text(page, "#status") == "Signed in to customer.example"
+    assert not page.locator("#login").is_visible()
+
+
 def test_enrolment_shows_one_step_at_a_time(page):
-    call(page, "p.showEnrolment('register', args[0]);", "example.com")
+    call(page, "p.showRegister(args[0]);", "example.com")
     assert not page.locator("#login").is_visible()
     assert text(page, "#enrollment h2") == "Set up your approval key"
     assert text(page, "#enrollment p") == (
@@ -194,7 +210,7 @@ def test_enrolment_shows_one_step_at_a_time(page):
     buttons = page.locator("main button:visible")
     assert buttons.all_inner_texts() == ["Register a key"]
 
-    call(page, "p.showEnrolment('registered', args[0]);", "example.com")
+    call(page, "p.showRegistered();")
     # The heading, then what happened and what next, then the button.
     assert text(page, "#enrollment p") == (
         "Key registered. Register a second one if you have it. Then the person who sent you the link has "
@@ -208,9 +224,7 @@ def test_enrolment_shows_one_step_at_a_time(page):
 
 def test_the_enrolment_confirmation_button_follows_what_it_confirms(page):
     item = confirmation_item()
-    call(
-        page, "p.showEnrolment('confirm', args[0], args[1]);", "customer.example", item
-    )
+    call(page, "p.showConfirm(args[0]);", item)
     assert page.locator("main button:visible").all_inner_texts() == [
         "Confirm with your key"
     ]
@@ -227,7 +241,7 @@ def test_the_enrolment_confirmation_button_follows_what_it_confirms(page):
     rest = article.locator("dt", has_text="Organization").bounding_box()
     assert consequence["y"] < button["y"] < rest["y"]
 
-    call(page, "p.showEnrolment('confirmed', args[0]);", "customer.example")
+    call(page, "p.showConfirmed();")
     assert page.locator("#requests").inner_text() == ""
     assert page.locator("main button:visible").count() == 0
     assert text(page, "#status") == (
@@ -273,7 +287,7 @@ def test_an_ended_window_on_the_enrolment_page_asks_to_open_the_link_again(
     enrolment_page(page, origin)
     call(
         page,
-        "p.showEnrolment('register', args[0]); p.showFailure('challenge_expired', args[0]);",
+        "p.showRegister(args[0]); p.showFailure('challenge_expired', args[0]);",
         "example.com",
     )
     assert (
