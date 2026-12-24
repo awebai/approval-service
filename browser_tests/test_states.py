@@ -4,6 +4,8 @@ The journey that reaches these states against the real service is the image smok
 drawn alone, from data shaped as the service returns it.
 """
 
+import json
+
 import pytest
 from playwright.sync_api import sync_playwright
 from test_look import (  # noqa: F401  (origin is a fixture)
@@ -293,3 +295,46 @@ def test_an_ended_window_before_the_enrolment_form_shows_asks_the_same(
         == "This took too long. Open your enrollment link again."
     )
     assert not page.locator("#login").is_visible()
+
+
+def test_a_request_changed_since_it_was_shown_is_shown_again_before_any_key_prompt(
+    page,
+    origin,  # noqa: F811
+):
+    shown = confirmation_item()
+    changed = confirmation_item()
+    changed["digest"] = "b" * 64
+    changed["request"]["act"]["expected_revision"] += 1
+    answers = [shown, changed]
+
+    def options(route):
+        item = answers.pop(0)
+        body = {
+            "request": item["request"],
+            "digest": item["digest"],
+            "display": item["display"],
+            "id": "x",
+        }
+        route.fulfill(json=body)
+
+    page.route(
+        "**/browser/enrollment/options",
+        lambda r: r.fulfill(json={"organisation": "customer.example", "csrf": "c"}),
+    )
+    page.route("**/browser/enrollment/confirmation/options", options)
+    page.add_init_script(
+        "navigator.credentials.get = async () => { window.prompted = true; throw new Error('no'); };"
+    )
+    page.goto(origin + "/enroll#link")
+    page.get_by_role("button", name="Confirm with your key").click()
+    page.locator("pre", has_text="b" * 64).wait_for()
+    # The new request is on screen, with its own button; the key was never asked.
+    assert not answers
+    assert page.evaluate("window.prompted === undefined")
+    assert page.get_by_role("button", name="Confirm with your key").count() == 1
+    assert (
+        json.loads(
+            page.locator("pre", has_text="expected_revision").first.inner_text()
+        )["expected_revision"]
+        == (changed["request"]["act"]["expected_revision"])
+    )

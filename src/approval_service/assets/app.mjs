@@ -273,12 +273,17 @@ if (enrolling && locator) {
       if (error.message !== 'request_not_found') throw error;
       showEnrolment('register', organisation); return;
     }
-    showEnrolment('confirm', organisation, {request: options.request, digest: options.digest, display: options.display}).onclick = () => run(async () => {
-      const fresh = await confirmationOptions();
-      const credential = await get(fresh);
-      await post('/browser/enrollment/confirmation/finish', {locator, csrf: enrollment.csrf, id: fresh.id, assertion: assertion(credential)});
-      showEnrolment('confirmed', organisation);
-    });
+    confirmStep(options);
+  });
+}
+// The key signs only the request on screen: if it changed since it was drawn, draw the new one and wait.
+function confirmStep(options) {
+  showEnrolment('confirm', organisation, {request: options.request, digest: options.digest, display: options.display}).onclick = () => run(async () => {
+    const fresh = await confirmationOptions();
+    if (fresh.digest !== options.digest) { confirmStep(fresh); return; }
+    const credential = await get(fresh);
+    await post('/browser/enrollment/confirmation/finish', {locator, csrf: enrollment.csrf, id: fresh.id, assertion: assertion(credential)});
+    showEnrolment('confirmed', organisation);
   });
 }
 register.onclick = () => run(async () => {
