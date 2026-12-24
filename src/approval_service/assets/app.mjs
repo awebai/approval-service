@@ -40,10 +40,11 @@ function rendered(item) {
   const heading = document.createElement('h2'); heading.textContent = r.heading; box.append(heading);
   const consequence = document.createElement('p'); consequence.textContent = r.consequence; box.append(consequence);
   if (r.check_code) {
-    const code = document.createElement('p'); code.className = 'check-code';
-    const label = document.createElement('span'); label.textContent = r.check_code.label;
-    const value = document.createElement('code'); value.textContent = r.check_code.value;
-    const note = document.createElement('span'); note.textContent = r.check_code.note;
+    const code = document.createElement('section'); code.className = 'check-code';
+    const label = document.createElement('h3'); label.textContent = r.check_code.label;
+    const value = document.createElement('p'); const mono = document.createElement('code');
+    mono.textContent = r.check_code.value; value.append(mono);
+    const note = document.createElement('p'); note.textContent = r.check_code.note;
     code.append(label, value, note); box.append(code);
   }
   const facts = document.createElement('dl');
