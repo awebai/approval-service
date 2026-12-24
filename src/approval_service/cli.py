@@ -18,7 +18,21 @@ from .public import PublicReader
 from .store import Store
 
 
+def setting(name):
+    """A required value from NAME, or from the file NAME_FILE names; never both."""
+    value, path = os.environ.get(name), os.environ.get(name + "_FILE")
+    if value is not None and path is not None:
+        raise SystemExit(f"Set {name} or {name}_FILE, not both")
+    if path is not None:
+        value = Path(path).read_text().removesuffix("\n")
+    if not value:
+        raise SystemExit(f"{name} is required")
+    return value
+
+
 def server_config(app, *, bind, port, trusted_proxy_ips):
+    # The client is the rightmost X-Forwarded-For entry outside the trusted
+    # addresses and networks; the peer when it is not itself trusted.
     return uvicorn.Config(
         app,
         host=bind,
@@ -31,8 +45,12 @@ def server_config(app, *, bind, port, trusted_proxy_ips):
 
 
 async def operate(args):
+    if args.command == "serve":
+        # The address is decided once: it is written into every enrolment.
+        origin = setting("AWSIGN_ORIGIN")
+        rp_id = setting("AWSIGN_RP_ID")
     store = Store(
-        os.environ["AWSIGN_DATABASE_URL"],
+        setting("AWSIGN_DATABASE_URL"),
         schema=os.environ.get("AWSIGN_DATABASE_SCHEMA", "awsign"),
         min_connections=1,
         max_connections=int(os.environ.get("AWSIGN_DATABASE_POOL_MAX", "10")),
@@ -44,8 +62,6 @@ async def operate(args):
             return
         # Refuse startup without the current schema; a server never applies it.
         await store.require_current_schema()
-        origin = os.environ.get("AWSIGN_ORIGIN", "https://awsign.com")
-        rp_id = os.environ.get("AWSIGN_RP_ID", "awsign.com")
         grading = await asyncio.to_thread(
             EnrollmentGrading.load,
             mode=os.environ.get("AWSIGN_GRADING", "hardware"),

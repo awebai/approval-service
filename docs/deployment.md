@@ -1,8 +1,9 @@
 # awsign deployment and metadata operation
 
-The hosted service is **awsign**, with exact HTTPS origin `https://awsign.com`
-and WebAuthn RP ID `awsign.com` (the origin's own host). Enrollment bindings pin
-that origin and RP; a change requires reenrollment. The repository remains
+The hosted service is **awsign**. Its exact HTTPS origin and WebAuthn RP ID
+(the origin's own host) are deployment settings with no default. Enrollment
+bindings pin that origin and RP; a change requires reenrollment. The hosted
+deployment on Render is described in [HOSTED.md](HOSTED.md). The repository remains
 `awebai/approval-service`. DNS, TLS and hosting are managed by the deployment operator.
 
 The approval-service repository maintainer owns metadata pin renewal and its
@@ -85,19 +86,22 @@ after setup.
 ## Process configuration
 
 - `AWSIGN_DATABASE_URL`: PostgreSQL connection string, supplied by the operator's
-  secret mechanism. `AWSIGN_DATABASE_SCHEMA` defaults to `awsign`.
+  secret mechanism, or `AWSIGN_DATABASE_URL_FILE` naming a file that holds it
+  (never both). `AWSIGN_DATABASE_SCHEMA` defaults to `awsign`.
 - `AWSIGN_DATABASE_POOL_MAX`: process pool ceiling, default 10; all polling and
   ceremonies share it. No synchronous per-request connection is opened.
-- `AWSIGN_ORIGIN`: exact browser and signed-request origin, default
-  `https://awsign.com`. `AWSIGN_RP_ID` defaults to `awsign.com`; it must be the
-  origin's own lower-case ASCII host. Front this loopback process with HTTPS.
+- `AWSIGN_ORIGIN`: exact browser and signed-request origin, required.
+  `AWSIGN_RP_ID`, required, must be the origin's own lower-case ASCII host.
+  `serve` refuses to start without either. Front the process with HTTPS.
 - `AWID_REGISTRY_URL`: operator-configured registry; request bodies never select
   an origin. The registry must provide public exact-certificate status reads.
 - `AWSIGN_GRADING`: `hardware` by default; explicit `passkey_only` is for
   passkey-grade enrollment. `AWSIGN_MDS_CACHE` names the private persistent
   metadata cache. Loading failures pause attested enrollment, not passkeys.
 
-Run `uv run awsign migrate`, then `uv run awsign serve --bind 127.0.0.1 --port 8030`.
+Run `uv run awsign migrate`, then `uv run awsign serve --bind 127.0.0.1 --port 8030`
+behind a local HTTPS proxy. The image runs `awsign migrate` and then
+`awsign serve --bind 0.0.0.0 --port "$PORT"` on every start.
 Disable proxy request-body logging. The process disables access logs, serves
 only local browser assets and adds a restrictive CSP, no-store responses and
 secure HttpOnly SameSite cookies. Pending registration material, including raw
@@ -137,8 +141,11 @@ deadlines; the requester must save its receipt before retrieval closes.
 
 `AWSIGN_TRUSTED_PROXY_IPS` explicitly configures which proxy peers may supply
 forwarded client addresses (default `127.0.0.1,::1` for a loopback HTTPS proxy).
-Set it to the actual proxy addresses when the proxy is elsewhere, and configure
-that proxy to replace incoming forwarded headers. An empty setting trusts no
+Set it to the actual proxy addresses or networks when the proxy is elsewhere,
+and configure that proxy to replace incoming forwarded headers. The client is
+the rightmost `X-Forwarded-For` entry outside the configured addresses and
+networks, read only when the peer is one of them. Behind a proxy that appends
+to the header, such as Render's, list every hop's range ([HOSTED.md](HOSTED.md)). An empty setting trusts no
 forwarding; behind a proxy this makes each IP budget shared by all callers
 using that proxy.
 `AWSIGN_REQUESTS_PER_IP_PER_MINUTE` bounds all `/v1/*` attempts per observed
