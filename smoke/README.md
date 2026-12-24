@@ -25,7 +25,7 @@ What it starts, on two private Docker networks it creates:
 
 Chromium, with a WebAuthn virtual authenticator, is the person; the harness is
 the issuer and the requester over the signed API. The steps, each screen kept
-under `screens/`:
+under `screens/` at 390 and 1280 pixels wide (`NN-name-390.png`, `NN-name-1280.png`):
 
 1. an enrolment link that names no enrolment: refused;
 2. an attested key while hardware metadata is not loaded: refused with

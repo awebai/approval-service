@@ -355,16 +355,27 @@ def intent_for(certificate, identity_key, seed, origin, rp_id):
     return {"intent": body, "signature": encode(signature.signature)}
 
 
+# The widths every state is pictured at: a phone and a desk.
+WIDTHS = (390, 1280)
+
+
 class Screens:
     def __init__(self, page):
         self.page, self.n = page, 0
 
     async def keep(self, name):
+        """One full-page shot of the state at a phone's width and one at a desk's, then the size it had."""
         self.n += 1
-        path = ARTIFACTS / "screens" / f"{self.n:02d}-{name}.png"
-        await self.page.screenshot(path=str(path), full_page=True)
+        size = self.page.viewport_size
+        for width in WIDTHS:
+            await self.page.set_viewport_size(
+                {"width": width, "height": size["height"]}
+            )
+            path = ARTIFACTS / "screens" / f"{self.n:02d}-{name}-{width}.png"
+            await self.page.screenshot(path=str(path), full_page=True)
+        await self.page.set_viewport_size(size)
         status = await self.page.locator("#status").text_content()
-        log(f"screen {path.name}: status {status!r}")
+        log(f"screen {self.n:02d}-{name}: status {status!r}")
         return status
 
 
