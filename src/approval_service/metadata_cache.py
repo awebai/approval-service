@@ -312,7 +312,7 @@ def main():
         "--check",
         action="store_true",
         help="exit 2 inside the warning window (seven days for the blob and "
-        "certificates, two days for a CRL)",
+        "certificates, three days for a CRL)",
     )
     args = parser.parse_args()
     manifest = json.loads(args.manifest.read_text()) if args.manifest else None

@@ -83,8 +83,14 @@ roll it back. An unsuccessful refresh leaves the previous policy in place only
 until its original deadline; it does not grant a grace period or lower grade.
 
 Operator warning begins seven days before the blob's `next_update` or a
-signer/root certificate expiry, and two days before a CRL's nextUpdate (the
-process refreshes CRLs itself, so two days left means its refreshes failed).
+signer/root certificate expiry, and three days before a CRL's nextUpdate (the
+process refreshes CRLs itself, so three days left means its refreshes failed;
+`scripts/enrollment_alarm.sh` alarms at the same 72 hours). On a new or wiped
+cache the first CRL of a route has no installed number to compare against: any
+validly signed CRL inside its dates is accepted. That exposure is bounded by
+the CRL's own validity (seven days for the intermediate CRL, about three months
+for the root's, which is reissued quarterly, so no fixed freshness floor fits
+both).
 Validity still ends at the EARLIEST of all of them.
 `EnrollmentGrading.status()` reports the deadline, seconds remaining, warning
 and whether enrollment is ready. The service health composition must expose

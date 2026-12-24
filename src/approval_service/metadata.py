@@ -23,8 +23,9 @@ POLICY = json.loads(
 
 METADATA_WARNING_SECONDS = 7 * 86400
 # CRLs are fetched from their fixed routes by the process itself; warn when a
-# revocation input has two days left without a successful refresh.
-REVOCATION_WARNING_SECONDS = 2 * 86400
+# revocation input has three days left without a successful refresh, the same
+# 72 hours at which scripts/enrollment_alarm.sh alarms.
+REVOCATION_WARNING_SECONDS = 3 * 86400
 CRL_CLOCK_SKEW = timedelta(minutes=5)
 CRL_SIGNATURE_ALGORITHMS = frozenset(
     {
