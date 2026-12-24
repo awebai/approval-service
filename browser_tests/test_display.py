@@ -122,3 +122,35 @@ def test_owner_act_words_lead_and_technical_values_stay_folded(row):
     assert not article.get_by_text(signing, exact=True).is_visible()
     article.locator("summary").click()
     assert article.get_by_text(signing, exact=True).is_visible()
+
+
+def test_a_set_shows_no_empty_row_for_the_app_it_does_not_name(row):
+    from approval_service.definitions import render_display
+
+    _, _, page = row
+    case = next(
+        c
+        for c in json.loads(
+            (
+                Path(__file__).parents[1] / "vectors/owner-act-definitions-v1.json"
+            ).read_text()
+        )["cases"]
+        if c["id"] == "activate-set-two-installations"
+    )
+    item = {
+        "request": case["request"],
+        "digest": "0" * 64,
+        "display": definition("owner_act.sign")["display"],
+        "rendered": render_display(case["request"]),
+    }
+    page.evaluate(
+        "item => document.querySelector('#requests').replaceChildren(window.renderApprovalForTest(item))",
+        item,
+    )
+    article = page.locator("#requests article")
+    facts = case["request"]["act"]["target"]["facts"]
+    assert article.get_by_text(facts["bindings_sha256"], exact=True).is_visible()
+    article.locator("summary").click()
+    labels = article.locator("details > p").all_text_contents()
+    assert "target.aud" in labels
+    assert "target.app_id" not in labels and "target.origin" not in labels

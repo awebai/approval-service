@@ -1,12 +1,14 @@
 """Held owner-act approval requests against their definitions.
 
 Each owner-act case starts from an aweb `aweb.owner-act/1` vector case (aweb
-docs/vectors/owner-act-v1.json, passed as the one argument) and carries its
-exact signing bytes, so `signing_sha256` and the facts are those of a real
-owner act. Expected results are written by hand here, never by calling the
+docs/vectors/owner-act-v1.json, the first argument, and for
+`hook-binding.activate-set` docs/vectors/owner-act-set-v1.json, the second)
+and carries its exact signing bytes, so `signing_sha256` and the facts are
+those of a real owner act. Expected results are written by hand here, never by calling the
 checker. Refuse to overwrite the corpus.
 
-    uv run python scripts/create_owner_act_definition_vectors.py PATH/owner-act-v1.json
+    uv run python scripts/create_owner_act_definition_vectors.py \
+        PATH/owner-act-v1.json PATH/owner-act-set-v1.json
 """
 
 import base64
@@ -16,6 +18,7 @@ import json
 import sys
 from pathlib import Path
 
+from approval_service.canonical import canonical
 from approval_service.definitions import definition_ref
 
 root = Path(__file__).resolve().parents[1]
@@ -24,6 +27,7 @@ if path.exists():
     raise SystemExit("refuse to overwrite owner-act definition corpus")
 source = json.loads(Path(sys.argv[1]).read_text())
 owner_acts = {c["name"]: c for c in source["positive_cases"]}
+set_source = json.loads(Path(sys.argv[2]).read_text())
 
 ORGANISATION = "example.com"
 PERSON = "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd"
@@ -63,6 +67,16 @@ def owner_target(name, facts):
         "origin": subject.get("origin", act["act"]["aud"]),
         "facts": facts,
     }, act["signing_bytes_b64url"]
+
+
+def set_target(act, raw):
+    return {
+        "team_id": act["team_id"],
+        "act": act["act"],
+        "aud": act["aud"],
+        "signing_sha256": hashlib.sha256(raw).hexdigest(),
+        "facts": act["subject"],
+    }
 
 
 def hook_facts(name, *, digest):
@@ -174,6 +188,58 @@ owner_case(
     },
 )
 
+# The set act names no single app: its facts are the subject, verbatim.
+SET_DISPLAY = {
+    "heading": "Activate these hook bindings in demo?",
+    "consequence": "Every pending hook binding of the installations below starts in demo at example.com, all together or none. If any of them has changed since this was asked, none starts.",
+    "action": "Activate all",
+}
+for owner_act in set_source["positive_cases"]:
+    raw = owner_act["signing_bytes_b64url"]
+    subject = owner_act["act"]["subject"]
+    cases.append(
+        {
+            "id": "activate-set-" + owner_act["name"].replace("_", "-"),
+            "owner_act_set_case": owner_act["name"],
+            "owner_act_signing_bytes_b64url": raw,
+            "request": request(
+                "owner_act.sign",
+                "owner_act.sign",
+                set_target(owner_act["act"], base64.urlsafe_b64decode(raw + "==")),
+            ),
+            "accept": True,
+            "display": {
+                **SET_DISPLAY,
+                "fields": [
+                    {"label": "Organization", "value": "example.com"},
+                    {"label": "Team", "value": "demo"},
+                    {
+                        "label": "Installations",
+                        "value": ", ".join(subject["installation_ids"]),
+                    },
+                    {"label": "Hook bindings", "value": str(subject["binding_count"])},
+                    {"label": "Bindings digest", "value": subject["bindings_sha256"]},
+                ],
+            },
+        }
+    )
+# aweb refuses these subjects before signing; so does the definition.
+for owner_act in set_source["subject_refusals"]:
+    act = owner_act["act"]
+    cases.append(
+        {
+            "id": "activate-set-" + owner_act["name"].replace("_", "-"),
+            "owner_act_set_case": owner_act["name"],
+            "request": request(
+                "owner_act.sign",
+                "owner_act.sign",
+                set_target(act, b"aweb.owner-act/1\n" + canonical(act)),
+            ),
+            "accept": False,
+            "expected_error": "definition_invalid",
+        }
+    )
+
 
 def refused(case_id, base_id, change, code="definition_invalid"):
     base = next(c for c in cases if c["id"] == base_id)
@@ -199,7 +265,7 @@ refused(
 refused(
     "act-not-in-this-version",
     "revoke-registration",
-    lambda r: target(r).update(act="hook-binding.activate-set"),
+    lambda r: target(r).update(act="app-role.revoke"),
 )
 refused(
     "designate-names-an-agent",
@@ -262,6 +328,26 @@ refused(
     "team_organisation_mismatch",
 )
 refused(
+    "activate-set-names-an-app",
+    "activate-set-one-installation",
+    lambda r: target(r).update(app_id="secrets"),
+)
+refused(
+    "activate-set-with-binding-facts",
+    "activate-set-one-installation",
+    lambda r: target(r).update(
+        facts=next(c for c in cases if c["id"] == "activate-registration")["request"][
+            "act"
+        ]["target"]["facts"]
+    ),
+)
+refused(
+    "activate-set-team-of-another-organisation",
+    "activate-set-one-installation",
+    lambda r: target(r).update(team_id="backend:other.example"),
+    "team_organisation_mismatch",
+)
+refused(
     "definition-hash-mismatch",
     "activate-registration",
     lambda r: r["definition"].update(sha256="0" * 64),
@@ -271,7 +357,7 @@ refused(
 path.write_text(
     json.dumps(
         {
-            "source": "aweb docs/vectors/owner-act-v1.json at 63c8ea96",
+            "source": "aweb docs/vectors/owner-act-v1.json at 63c8ea96; docs/vectors/owner-act-set-v1.json at 7ec6e6a01b",
             "cases": cases,
         },
         indent=2,

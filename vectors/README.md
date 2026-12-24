@@ -71,10 +71,9 @@ exists. Every refusing case pins its exact error code in both languages.
 One exception, before the first deploy: `enrollment.confirm@1` took question-style
 words in place, with protocol's ruling, because no deployed key holder pins it yet.
 The key holder's pin moves in the same release as the hash. Its frozen requests were
-moved by `scripts/migrate_enrollment_confirm_vectors.py`, which re-signs only what
-derives from the hash. `vectors/migrations/enrollment-confirm-v1.json` holds every old
-value it replaced, and `tests/test_vector_migration.py` proves nothing else changed.
-Three WebAuthn credential keys in these corpora had been generated at random and never
+re-signed only where they derive from the hash; the one-time migration script, its
+record of old values and the test that checked them were removed once it had landed
+(they are in the history). Three WebAuthn credential keys in these corpora had been generated at random and never
 kept, so their signatures could not be remade. Each was replaced by a derived test key,
 `ec.derive_private_key(n, SECP256R1())`, identified here by the first six bytes of its
 old public x coordinate:
