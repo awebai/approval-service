@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import sync_playwright
 
-from approval_service.definitions import definition
+from approval_service.definitions import render_display
 
 
 @pytest.fixture(scope="module")
@@ -35,7 +35,7 @@ def row(browser):
     item = {
         "request": case["request"],
         "digest": case["needs_human"]["digest"],
-        "display": definition("human.add")["display"],
+        "rendered": render_display(case["request"]),
     }
     page = browser.new_page()
     try:
@@ -92,7 +92,6 @@ def test_plain_strings_remain_text_not_markup(row):
 
 
 def test_owner_act_words_lead_and_technical_values_stay_folded(row):
-    from approval_service.definitions import render_display
 
     _, _, page = row
     case = next(
@@ -107,7 +106,6 @@ def test_owner_act_words_lead_and_technical_values_stay_folded(row):
     item = {
         "request": case["request"],
         "digest": "0" * 64,
-        "display": definition("owner_act.sign")["display"],
         "rendered": render_display(case["request"]),
     }
     page.evaluate(
@@ -125,7 +123,6 @@ def test_owner_act_words_lead_and_technical_values_stay_folded(row):
 
 
 def test_a_set_shows_no_empty_row_for_the_app_it_does_not_name(row):
-    from approval_service.definitions import render_display
 
     _, _, page = row
     case = next(
@@ -140,7 +137,6 @@ def test_a_set_shows_no_empty_row_for_the_app_it_does_not_name(row):
     item = {
         "request": case["request"],
         "digest": "0" * 64,
-        "display": definition("owner_act.sign")["display"],
         "rendered": render_display(case["request"]),
     }
     page.evaluate(

@@ -318,7 +318,6 @@ def test_a_request_changed_since_it_was_shown_is_shown_again_before_any_key_prom
         body = {
             "request": item["request"],
             "digest": item["digest"],
-            "display": item["display"],
             "rendered": item["rendered"],
             "id": "x",
         }
@@ -373,4 +372,15 @@ def test_a_request_without_a_verified_asker_says_nothing_about_who_asked(page):
         "p.showRequests({requests: [args[0]]}, () => {});",
         owner_item("designate-human-reader"),
     )
+    assert page.locator("#requests .asked").count() == 0
+
+
+def test_a_technical_request_keeps_its_record_without_asked_by(page):
+    # human.add from a team member: its layout waits for its words, and stays as it was.
+    call(
+        page,
+        "p.showRequests({requests: [args[0]]}, () => {});",
+        {**fixed_item(), "asked_by": ASKED},
+    )
+    assert page.locator("#requests h2").text_content() == "Add a human"
     assert page.locator("#requests .asked").count() == 0

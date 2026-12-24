@@ -94,6 +94,7 @@ def log(message):
 
 
 def docker(*args, check=True, capture=True):
+    """Run docker. With capture=False its output goes to the run's own log."""
     result = subprocess.run(
         ["docker", *args],
         check=False,
@@ -102,8 +103,9 @@ def docker(*args, check=True, capture=True):
         timeout=1800,
     )
     if check and result.returncode != 0:
-        raise RuntimeError(f"docker {args[0]} failed: {result.stderr.strip()}")
-    return result.stdout.strip()
+        said = result.stderr.strip() if capture else "see the output above"
+        raise RuntimeError(f"docker {args[0]} failed ({result.returncode}): {said}")
+    return result.stdout.strip() if capture else None
 
 
 PROBE = """
@@ -265,11 +267,14 @@ class Screens:
 
 
 async def status_after(page, button):
+    """Click, then wait for the page to change #status."""
     before = await page.locator("#status").text_content()
     await page.locator(button).click()
-    async with asyncio.timeout(TIMEOUT):
-        while (await page.locator("#status").text_content()) == before:
-            await asyncio.sleep(0.2)
+    await page.wait_for_function(
+        "before => document.querySelector('#status').textContent !== before",
+        arg=before,
+        timeout=TIMEOUT * 1000,
+    )
 
 
 async def failure_after(page, button=None):
