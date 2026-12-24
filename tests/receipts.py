@@ -1,28 +1,19 @@
 """Real software-authenticator assertions; not hardware/registry qualification."""
 
-import base64
 import copy
 import hashlib
 import hmac
-import json
 
 import cbor2
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec, ed25519, padding, rsa
 
+from approval_service.canonical import canonical as canon
+from approval_service.encoding import encode as b64
+
 PREFIX = b"aweb.human-approval-request/1\n"
 BINDING_PREFIX = b"aweb.human-enrollment-binding/1\n"
 NONCE_PREFIX = b"aweb.human-approval-nonce/1\n"
-
-
-def b64(data):
-    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
-
-
-def canon(value):
-    return json.dumps(
-        value, sort_keys=True, ensure_ascii=False, separators=(",", ":")
-    ).encode()
 
 
 def fixture(algorithm=-7, seed=1):
