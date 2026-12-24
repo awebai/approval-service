@@ -231,7 +231,8 @@ reissues the intermediate CRL every day, valid for seven days. So an image
 starts cleanly only if it is deployed before the next reissue (around 05:40
 UTC) after its pin was made. After that, only a disk that already holds those
 bytes can load it. The pin's `valid_until` is at most seven days ahead, so
-the alarm's 72-hour rule fires from day four, and the seven-day warning is on
+the alarm fires from day four (seven days less the window in
+`scripts/alarm_window.sh`), and the seven-day warning is on
 from the first day. The first deployment then needs a pin landed, released
 and deployed on the same day, and each renewal after it does too. Once PR 19
 is deployed, this section no longer applies and is removed.
@@ -240,8 +241,8 @@ is deployed, this section no longer applies and is removed.
 
 The alarm is any of these on `https://<awsign-host>/health/enrollment`, read
 at least hourly from outside Render: a non-200 answer, a `metadata.reload_error`
-in its body, or under 72 hours of `metadata.seconds_remaining` (a renewal not
-yet deployed). `scripts/enrollment_alarm.sh https://<awsign-host>/health/enrollment`
+in its body, or `metadata.seconds_remaining` inside the alarm window
+(`scripts/alarm_window.sh`: a renewal not yet deployed). `scripts/enrollment_alarm.sh https://<awsign-host>/health/enrollment`
 applies exactly that rule. Render's own health check reads only `/health` and
 tells nobody. deployment.md's hourly `metadata_cache --check` cannot run as a
 Render cron job, because a cron job cannot mount the service's disk. The

@@ -89,9 +89,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          . scripts/alarm_window.sh
           read -r main_cutoff < "$RUNNER_TEMP/main-metadata-cutoff"
           now=$(date -u +%s)
-          if (( main_cutoff - now < 72 * 60 * 60 )); then
+          if (( main_cutoff - now < ALARM_WINDOW_SECONDS )); then
             pending=$(gh pr list --head "$PIN_BRANCH" --base main --state open --json number --jq '.[0].number // empty')
             if [ -n "$pending" ]; then
               cutoff=$(jq -ner --argjson epoch "$main_cutoff" '$epoch | todateiso8601')
