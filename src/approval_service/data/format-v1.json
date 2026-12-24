@@ -2196,6 +2196,470 @@
         ]
       },
       "description": "Team IDs are canonical lowercase name:domain, sorted and unique. Each act replaces the full team list; a later mapped team is outside the grant until a new act lists the full set. expected_revision is the revision of this enforcer\u2019s grant record for (organisation, person, root_id): 0 when absent, then incremented once per committed grant replacement, including empty-list withdrawal. An idempotent retry does not increment it. The enforcer reads its own record and returns the current revision inside the canonical R carried by its 428 needs_human prepare answer. The caller carries that R unchanged; no registry or separate public revision lookup is needed. An aw enforcer has no team grant record, accepts only empty teams and uses revision 0."
+    },
+    "owner_act.sign": {
+      "id": "owner_act.sign",
+      "version": 1,
+      "purpose": "act_approval",
+      "act_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "operation",
+          "target",
+          "expected_revision"
+        ],
+        "properties": {
+          "operation": {
+            "type": "string",
+            "const": "owner_act.sign"
+          },
+          "target": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "team_id",
+                  "act",
+                  "aud",
+                  "signing_sha256",
+                  "app_id",
+                  "origin",
+                  "facts"
+                ],
+                "properties": {
+                  "team_id": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9_-]{0,63}:[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$"
+                  },
+                  "act": {
+                    "type": "string",
+                    "const": "hook-binding.activate"
+                  },
+                  "aud": {
+                    "type": "string",
+                    "pattern": "^https://[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?(:[0-9]{1,5})?$"
+                  },
+                  "signing_sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "app_id": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,62}$"
+                  },
+                  "origin": {
+                    "type": "string",
+                    "pattern": "^https://[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?(:[0-9]{1,5})?$"
+                  },
+                  "facts": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "binding_id",
+                      "catalog_id",
+                      "catalog_version",
+                      "digest",
+                      "hook",
+                      "kind"
+                    ],
+                    "properties": {
+                      "binding_id": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                      },
+                      "hook": {
+                        "type": "string",
+                        "enum": [
+                          "post-secret-use-hook",
+                          "post-governance-hook",
+                          "post-manifest-command-hook",
+                          "post-mutation-hook",
+                          "post-command-hook"
+                        ]
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "registration",
+                          "production"
+                        ]
+                      },
+                      "catalog_id": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_.-]{0,63}$"
+                      },
+                      "catalog_version": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "digest": {
+                        "type": "string",
+                        "pattern": "^sha256:[0-9a-f]{64}$"
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "team_id",
+                  "act",
+                  "aud",
+                  "signing_sha256",
+                  "app_id",
+                  "origin",
+                  "facts"
+                ],
+                "properties": {
+                  "team_id": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9_-]{0,63}:[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$"
+                  },
+                  "act": {
+                    "type": "string",
+                    "const": "hook-binding.revoke"
+                  },
+                  "aud": {
+                    "type": "string",
+                    "pattern": "^https://[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?(:[0-9]{1,5})?$"
+                  },
+                  "signing_sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "app_id": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,62}$"
+                  },
+                  "origin": {
+                    "type": "string",
+                    "pattern": "^https://[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?(:[0-9]{1,5})?$"
+                  },
+                  "facts": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "binding_id",
+                      "catalog_id",
+                      "catalog_version",
+                      "hook",
+                      "kind"
+                    ],
+                    "properties": {
+                      "binding_id": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                      },
+                      "hook": {
+                        "type": "string",
+                        "enum": [
+                          "post-secret-use-hook",
+                          "post-governance-hook",
+                          "post-manifest-command-hook",
+                          "post-mutation-hook",
+                          "post-command-hook"
+                        ]
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "registration",
+                          "production"
+                        ]
+                      },
+                      "catalog_id": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_.-]{0,63}$"
+                      },
+                      "catalog_version": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "team_id",
+                  "act",
+                  "aud",
+                  "signing_sha256",
+                  "app_id",
+                  "origin",
+                  "facts"
+                ],
+                "properties": {
+                  "team_id": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9_-]{0,63}:[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$"
+                  },
+                  "act": {
+                    "type": "string",
+                    "const": "human-role.designate"
+                  },
+                  "aud": {
+                    "type": "string",
+                    "pattern": "^https://[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?(:[0-9]{1,5})?$"
+                  },
+                  "signing_sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "app_id": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,62}$"
+                  },
+                  "origin": {
+                    "type": "string",
+                    "pattern": "^https://[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?(:[0-9]{1,5})?$"
+                  },
+                  "facts": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "role",
+                      "label",
+                      "principal_address",
+                      "principal_kind",
+                      "credential_kind",
+                      "credential_fingerprint"
+                    ],
+                    "properties": {
+                      "role": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_.-]{0,63}$"
+                      },
+                      "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      "principal_address": {
+                        "type": "string",
+                        "pattern": "^[ -~]{1,256}$"
+                      },
+                      "principal_kind": {
+                        "type": "string",
+                        "enum": [
+                          "human"
+                        ]
+                      },
+                      "credential_kind": {
+                        "type": "string",
+                        "enum": [
+                          "passkey",
+                          "security_key"
+                        ]
+                      },
+                      "credential_fingerprint": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{4}( [0-9a-f]{4}){3}$"
+                      },
+                      "notice_contact": {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 254
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "display": {
+        "values": {
+          "organization": {
+            "label": "Organization",
+            "from": "organisation"
+          },
+          "team": {
+            "label": "Team",
+            "from": "act.target.team_id",
+            "part": "team_name"
+          },
+          "app_host": {
+            "label": "App",
+            "from": "act.target.origin",
+            "part": "host"
+          },
+          "hook": {
+            "label": "Hook",
+            "from": "act.target.facts.hook",
+            "labels": {
+              "post-secret-use-hook": "the record of every use of a secret",
+              "post-governance-hook": "the record of changes to who can do what in the app",
+              "post-manifest-command-hook": "the record of every change made with the app's tools",
+              "post-mutation-hook": "the record of changes to the team itself",
+              "post-command-hook": "the record of what members' commands did"
+            }
+          },
+          "member": {
+            "label": "Member",
+            "from": "act.target.facts.principal_address"
+          },
+          "role": {
+            "label": "Role",
+            "from": "act.target.facts.label"
+          },
+          "credential_kind": {
+            "label": "Credential",
+            "from": "act.target.facts.credential_kind",
+            "labels": {
+              "passkey": "passkey",
+              "security_key": "security key"
+            }
+          },
+          "fingerprint": {
+            "label": "Check code",
+            "from": "act.target.facts.credential_fingerprint"
+          },
+          "act": {
+            "label": "Act",
+            "from": "act.target.act"
+          }
+        },
+        "acts": {
+          "hook-binding.activate": {
+            "heading": "Send {app_host} {hook} in {team}?",
+            "consequence": "{team} at {organization} will start sending {app_host} {hook}, from now on. You can stop it later.",
+            "action": "Start sending",
+            "fields": [
+              "organization",
+              "team",
+              "app_host",
+              "hook"
+            ]
+          },
+          "hook-binding.revoke": {
+            "heading": "Stop sending {app_host} {hook} in {team}?",
+            "consequence": "{app_host} will no longer receive {hook} in {team} at {organization}. Parts of the app may stop working for this team until you turn it on again. Only you can turn it on again.",
+            "action": "Stop sending",
+            "fields": [
+              "organization",
+              "team",
+              "app_host",
+              "hook"
+            ]
+          },
+          "human-role.designate": {
+            "heading": "Make {member} {role} at {app_host} for {team}?",
+            "consequence": "{member} will be {role} for {team} at {organization}, using one {credential_kind}. This cannot be taken back yet.",
+            "check_code": "fingerprint",
+            "check_note": "It must match the code {app_host} shows. If it does not, cancel.",
+            "action": "Make {member} {role}",
+            "fields": [
+              "organization",
+              "team",
+              "app_host",
+              "member",
+              "role",
+              "credential_kind"
+            ]
+          }
+        },
+        "reference": "team.owner_act.sign / {act}",
+        "technical_fields": [
+          "organisation",
+          "target.team_id",
+          "target.act",
+          "target.app_id",
+          "target.origin",
+          "target.aud",
+          "target.signing_sha256",
+          "expected_revision"
+        ]
+      }
+    },
+    "apps_govern.assign": {
+      "id": "apps_govern.assign",
+      "version": 1,
+      "purpose": "act_approval",
+      "act_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "operation",
+          "target",
+          "expected_revision"
+        ],
+        "properties": {
+          "operation": {
+            "type": "string",
+            "const": "apps_govern.assign"
+          },
+          "target": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "organisation",
+              "holder_did_aw",
+              "holder_address"
+            ],
+            "properties": {
+              "organisation": {
+                "type": "string",
+                "pattern": "^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$"
+              },
+              "holder_did_aw": {
+                "type": "string",
+                "pattern": "^did:aw:[1-9A-HJ-NP-Za-km-z]{20,32}$"
+              },
+              "holder_address": {
+                "type": "string",
+                "pattern": "^[ -~]{1,256}$"
+              }
+            }
+          },
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "display": {
+        "values": {
+          "organization": {
+            "label": "Organization",
+            "from": "act.target.organisation"
+          },
+          "holder": {
+            "label": "New holder",
+            "from": "act.target.holder_address"
+          }
+        },
+        "heading": "Let {holder} decide which apps {organization} uses?",
+        "consequence": "{holder} will approve what apps may do in every team of {organization}, instead of you. Only {holder} can hand this on again.",
+        "action": "Hand it to {holder}",
+        "fields": [
+          "organization",
+          "holder"
+        ],
+        "reference": "organisation.apps_govern.assign",
+        "technical_fields": [
+          "organisation",
+          "target.organisation",
+          "target.holder_did_aw",
+          "target.holder_address",
+          "expected_revision"
+        ]
+      }
     }
   },
   "x-answer-status": {

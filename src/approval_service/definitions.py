@@ -2,6 +2,8 @@
 
 import copy
 import hashlib
+import re
+from urllib.parse import urlsplit
 
 from awid.did import public_key_from_did, validate_stable_id
 from awid.team_ids import build_team_id, parse_team_id
@@ -62,4 +64,66 @@ def check_definition(request):
     except Refused:
         raise
     except (ValueError, TypeError, KeyError, ValidationError) as exc:
+        raise Refused("definition_invalid") from exc
+
+
+_PLACEHOLDER = re.compile(r"\{([a-z_]+)\}")
+
+
+def _value(spec, request):
+    value = request
+    for part in spec["from"].split("."):
+        value = value[part]
+    if not isinstance(value, str):
+        raise TypeError("display value must be a string")
+    part = spec.get("part")
+    if part == "team_name":
+        value = value.split(":", 1)[0]
+    elif part == "host":
+        value = urlsplit(value).netloc
+    elif part is not None:
+        raise ValueError("unknown display part")
+    labels = spec.get("labels")
+    return value if labels is None else labels[value]
+
+
+def render_display(request):
+    """The words a person reads, filled only from the checked act.
+
+    Every template and label is inside the hashed bundled definition, so the
+    requester writes no text. A definition without display values has a fixed
+    display and is returned unchanged.
+    """
+    display = check_definition(request)["display"]
+    if "values" not in display:
+        return display
+    try:
+        entry = display
+        if "acts" in display:
+            entry = display["acts"][request["act"]["target"]["act"]]
+        values = {name: _value(spec, request) for name, spec in display["values"].items()}
+
+        def fill(template):
+            return _PLACEHOLDER.sub(lambda m: values[m.group(1)], template)
+
+        rendered = {
+            "heading": fill(entry["heading"]),
+            "consequence": fill(entry["consequence"]),
+            "action": fill(entry["action"]),
+            "fields": [
+                {"label": display["values"][name]["label"], "value": values[name]}
+                for name in entry["fields"]
+            ],
+            "reference": fill(display["reference"]),
+            "technical_fields": display["technical_fields"],
+        }
+        if "check_code" in entry:
+            name = entry["check_code"]
+            rendered["check_code"] = {
+                "label": display["values"][name]["label"],
+                "value": values[name],
+                "note": fill(entry["check_note"]),
+            }
+        return rendered
+    except (KeyError, TypeError, ValueError) as exc:
         raise Refused("definition_invalid") from exc
