@@ -149,110 +149,97 @@ applies. When Cloudflare changes its ranges, update `render.yaml` and redeploy.
 
 `AWSIGN_GRADING=hardware` grades a security key as `certified_hardware` only
 when its attestation verifies against the FIDO metadata the service has
-loaded; a key without attestation is graded as a passkey. It needs the FIDO
-metadata pin file and a persistent cache of the exact artifacts that pin names,
-both on the Render disk `awsign-metadata` at `/var/lib/awsign`:
+loaded; a key without attestation is graded as a passkey. The metadata pin is
+the file packaged in the image (`src/approval_service/data/mds-pin-v1.json`
+at the release's commit). The artifacts it names are cached on the Render disk
+`awsign-metadata` at `/var/lib/awsign`:
 
 | Setting | Value |
 | --- | --- |
 | `AWSIGN_GRADING` | `hardware` |
-| `AWSIGN_MDS_MANIFEST` | `/var/lib/awsign/mds-pin-v1.json`: the reviewed pin, replaced only atomically |
-| `AWSIGN_MDS_CACHE` | `/var/lib/awsign/mds`: the artifacts, directory 0700, files 0600, created by the loader |
+| `AWSIGN_MDS_CACHE` | `/var/lib/awsign/mds`: directory 0700, files 0600, created by the service |
 
-Without `AWSIGN_MDS_CACHE` the cache falls back to the home directory, which
-every deploy discards. The disk survives deploys and Render snapshots it daily.
-With metadata missing or expired, hardware-attested enrolment is refused,
-`/health/enrollment` answers 503, and sign-in, approvals and passkey enrolment
-continue; `/health` stays 200 for Render's health check.
+`AWSIGN_MDS_MANIFEST` is not set: without it the service uses the packaged
+pin. Without `AWSIGN_MDS_CACHE` the cache falls back to the home directory,
+which every deploy discards. The disk survives deploys and Render snapshots it
+daily.
 
-### A pin lives at most seven days, and installs only on its own day
+### At every start, the service installs the packaged pin itself
 
-Each pin names the exact bytes of FIDO's blob and of GlobalSign's CRLs.
-GlobalSign reissues the intermediate CRL every day, valid for seven days.
-So:
+No shell and no separate step. At start the service verifies the packaged pin
+with the ordinary loader (`approval_service.metadata_cache`) and fills the
+cache: the pin's blob and root, by digest, and GlobalSign's CRLs, fetched from
+their fixed routes and checked by their signature chain to the pinned root. A
+blob already on the disk is used without a download. If anything fails, the
+service logs `metadata load failed (<reason>)` and serves anyway: `/health`
+200, `/health/enrollment` 503, and sign-in, approvals and passkey enrolment
+continue. Only hardware-attested enrolment waits.
 
-- a pin can be fetched from upstream only until the next reissue (around
-  05:40 UTC the next day). After that only a disk that already holds its
-  bytes can load it. Install a pin on the day its renewal landed on main;
-- a pin's `valid_until` is at most seven days ahead, so the service needs a
-  new pin at least every seven days;
-- the seven-day warning (`metadata_expiring`, and exit 2 from `--check`) is
-  on from the first day of every pin. It is not an alarm.
+While it runs, the service fetches the CRLs again every hour. A CRL route that
+is down keeps the CRL already installed, which stays valid until its own
+`nextUpdate`. The disk holds what makes this safe across deploys: the installed
+sequence, the installed CRL numbers (`installed-crls.json`) and an audit line
+for each CRL installed (`crl-audit.jsonl`). Never delete or edit the disk's
+contents; restore it from Render's snapshot instead.
 
-### Read back: the disk is writable by the service user
+Warnings start seven days before the blob or a certificate expires and three
+days before a CRL does (`metadata_expiring`, and exit 2 from `--check`). A
+warning is not an alarm.
 
-The image runs as UID and GID 10001. Whether Render mounts the disk root
-writable by a non-root user is unread. In the service's Render shell, after
-the first deploy:
+### FIDO's 429
 
-```sh
-id && ls -ldn /var/lib/awsign && touch /var/lib/awsign/.w && rm /var/lib/awsign/.w && echo writable
-```
+FIDO answers `429 Too Many Requests` to repeated blob downloads from one
+address (observed twice from one host on 24 Dec 2026). A new pin's blob is not
+yet on the disk, so the first start of a release that carries a new pin
+downloads it. On a 429 the service stays up with `/health/enrollment` 503 and
+tries again by itself. Do not redeploy to retry: each start is another
+download. Until approval-service's reload backoff change lands, the service
+retries each minute; after it lands, once an hour.
 
-Expected: `uid=10001`, and `writable`. If the touch is refused, the remedy is a
-reviewed image change that creates `/var/lib/awsign` owned by `10001:10001`
-before `USER` in the Dockerfile, a new release, and this read-back again. If
-the root is still not writable, stop and report. Never run the service as
-root, and never switch to `passkey_only` to get past it: that is a policy
-change, not a fix.
+### Renewing the pin
 
-### Installing a pin, first and every time, without a restart
+1. The approval-service maintainer lands the renewal through the
+   `metadata-pin` workflow's pull request (deployment.md). It follows FIDO's
+   blob, about monthly.
+2. A release is cut from a commit of main that contains it
+   ([section 8](#8-the-release-to-deploy)).
+3. That release is deployed by digest. The deploy is stop-first, so the
+   service is down for about a minute.
+4. Read back: `https://<awsign-host>/health/enrollment` answers 200 with
+   `metadata.sequence` equal to the pin's `minimum_sequence` at the release's
+   commit, and no `metadata.reload_error`.
 
-The pin is `src/approval_service/data/mds-pin-v1.json` on approval-service
-`main`, at the merge commit that landed it. In the service's Render shell,
-fill the cache with the ordinary loader first, then put the pin in place
-with an atomic rename:
+Roll forward, never back past a pin release. The disk keeps the installed
+sequence, and an older image whose packaged pin is below it is refused
+(`metadata_rollback`): enrolment stays at 503 until a newer release is
+deployed.
 
-```sh
-SHA=<merge commit on main that landed the pin>
-python - "$SHA" <<'PY'
-import sys, urllib.request
-url = ("https://raw.githubusercontent.com/awebai/approval-service/"
-       f"{sys.argv[1]}/src/approval_service/data/mds-pin-v1.json")
-with open("/var/lib/awsign/mds-pin-v1.json.new", "wb") as out:
-    out.write(urllib.request.urlopen(url, timeout=30).read())
-PY
-python -m approval_service.metadata_cache \
-  --manifest /var/lib/awsign/mds-pin-v1.json.new --cache-dir /var/lib/awsign/mds \
-  && mv /var/lib/awsign/mds-pin-v1.json.new /var/lib/awsign/mds-pin-v1.json
-```
+### Until approval-service PR 19 is deployed: one day, seven days
 
-The loader prints the verified `sequence` and `valid_until`; on any failure it
-exits 1 and the running pin is left alone. FIDO answers `429 Too Many Requests`
-to repeated blob downloads from one address (observed twice from one host on
-24 Dec 2026): on a 429 nothing is installed; run the same commands once more
-after at least an hour, never in a loop. If the CRL day passes meanwhile, the
-pin can no longer be fetched: install the next day's renewal instead. The process reads
-`AWSIGN_MDS_MANIFEST` once a minute and installs a changed file only if it
-verifies: pins, signature, chain, CRLs, dates, and a sequence no lower than
-the one installed. Within two minutes, `https://<awsign-host>/health` shows the
-new `metadata.valid_until` and no `metadata.reload_error`, and
-`/health/enrollment` answers 200. A bad file keeps the old snapshot in use
-until that snapshot's own deadline, with `reload_error` set.
+Before PR 19, a pin names the exact bytes of GlobalSign's CRLs, and GlobalSign
+reissues the intermediate CRL every day, valid for seven days. So an image
+starts cleanly only if it is deployed before the next reissue (around 05:40
+UTC) after its pin was made. After that, only a disk that already holds those
+bytes can load it. The pin's `valid_until` is at most seven days ahead, so
+the alarm's 72-hour rule fires from day four, and the seven-day warning is on
+from the first day. The first deployment then needs a pin landed, released
+and deployed on the same day, and each renewal after it does too. Once PR 19
+is deployed, this section no longer applies and is removed.
 
-The first deploy starts with an empty disk: `/health/enrollment` answers 503
-until this install has run. Run it as step 4 of the first deployment, with a
-pin landed that day.
+### The alarm
 
-### Renewal and the alarm
-
-The approval-service maintainer lands each pin through the `metadata-pin`
-workflow's pull request (deployment.md). The operator installs it the same day.
-
-The alarm is a non-200 answer from `https://<awsign-host>/health/enrollment`,
-a `metadata.reload_error` in its body, or under 72 hours of
-`metadata.seconds_remaining` (a landed renewal that was never installed), read
-at least hourly from outside Render. `scripts/enrollment_alarm.sh
-https://<awsign-host>/health/enrollment` applies exactly that rule (approval-service
-PR 17). Render's own health check reads only `/health` and tells nobody.
-deployment.md's hourly `metadata_cache --check` cannot run as a Render cron
-job, because a cron job cannot mount the service's disk; the
-`/health/enrollment` probe covers the same deadlines, since the service
+The alarm is any of these on `https://<awsign-host>/health/enrollment`, read
+at least hourly from outside Render: a non-200 answer, a `metadata.reload_error`
+in its body, or under 72 hours of `metadata.seconds_remaining` (a renewal not
+yet deployed). `scripts/enrollment_alarm.sh https://<awsign-host>/health/enrollment`
+applies exactly that rule. Render's own health check reads only `/health` and
+tells nobody. deployment.md's hourly `metadata_cache --check` cannot run as a
+Render cron job, because a cron job cannot mount the service's disk. The
+`/health/enrollment` probe covers the same deadlines, because the service
 re-checks its snapshot against its own clock.
 
-**What runs the probe and who receives the alarm is Juan's decision, and
-it is not made yet. The service is not called up until this line names
-both.**
+**What runs the probe and who receives the alarm is Juan's decision, and it
+is not made yet. The service is not called up until this line names both.**
 
 ## 7. Order of first deployment
 
