@@ -94,6 +94,7 @@ def log(message):
 
 
 def docker(*args, check=True, capture=True):
+    """Run docker. With capture=False its output goes to the run's own log."""
     result = subprocess.run(
         ["docker", *args],
         check=False,
@@ -102,8 +103,9 @@ def docker(*args, check=True, capture=True):
         timeout=1800,
     )
     if check and result.returncode != 0:
-        raise RuntimeError(f"docker {args[0]} failed: {result.stderr.strip()}")
-    return result.stdout.strip()
+        said = result.stderr.strip() if capture else "see the output above"
+        raise RuntimeError(f"docker {args[0]} failed ({result.returncode}): {said}")
+    return result.stdout.strip() if capture else None
 
 
 PROBE = """
