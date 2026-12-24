@@ -16,7 +16,8 @@
 # same way <awsign-host> is replaced once; a tag or a bare name is never used.
 #
 # Render sets PORT; the image listens on it on every interface, and runs
-# `awsign migrate` before each start.
+# `awsign migrate` before each start. The FIDO metadata pin is the one
+# packaged in the image; each start installs it into the disk cache.
 services:
   - type: web
     name: awsign
@@ -44,8 +45,6 @@ services:
         value: https://api.awdid.org
       - key: AWSIGN_GRADING
         value: hardware
-      - key: AWSIGN_MDS_MANIFEST
-        value: /var/lib/awsign/mds-pin-v1.json
       - key: AWSIGN_MDS_CACHE
         value: /var/lib/awsign/mds
       # Render's internal balancer range, then Cloudflare's published ranges

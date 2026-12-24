@@ -26,10 +26,24 @@ One Render **web service**, image-backed:
 | Disk | `awsign-metadata`, mounted at `/var/lib/awsign`, 1 GB ([section 6](#6-hardware-grading-and-the-metadata-disk)) |
 | Custom domain | `<awsign-host>` ([section 2](#2-the-address)) |
 
-The image's command is `awsign migrate && exec awsign serve --bind 0.0.0.0
---port "$PORT"`. Every start applies pending migrations first, as its own
-command, and the server then refuses to start on any schema but the current
-one. A migration that fails stops the start; the previous deploy keeps
+The image's command is `awsign-start` (`deploy/start.sh`). It first logs one
+line, `awsign-start: uid=… gid=… groups=… disk=<owner>:<group> <mode>
+action=…`, stating what Render gave it and what it did:
+
+- `action=none`: the disk is already writable by the service user;
+- `action=chown`: it started as root and the disk was not: it ran one
+  command as root, `chown 10001:10001 /var/lib/awsign` (the mount point only);
+- `action=unwritable`: the service user cannot write the disk, either because
+  it did not start as root or because the chown was refused or did not help
+  (a read-only disk). It still serves; hardware enrolment stays paused
+  (`/health/enrollment` 503).
+
+Started as root, it then becomes UID and GID 10001, with group 1000 (the
+group of Render's secret files), no capabilities and no way back; started as
+10001 it stays so. Then `awsign migrate && exec awsign serve --bind 0.0.0.0
+--port "$PORT"`. Nothing else ever runs as root. Every start
+applies pending migrations first, as its own command, and the server then
+refuses to start on any schema but the current one. A migration that fails stops the start; the previous deploy keeps
 serving only if Render has not yet stopped it, so read section 8's warning
 about disks.
 
@@ -54,12 +68,19 @@ service refuses to start without both, so no address is built into the image.
 
 | Host | Serves | DNS record |
 | --- | --- | --- |
-| `<awsign-host>` | The approval pages, the requester API (`/v1/*`), `/health` | `CNAME` (or the apex records Render's custom-domain page gives) to the service's `onrender.com` host |
+| `<awsign-host>` | The approval pages, the requester API (`/v1/*`), `/health` | at Porkbun, where both candidate domains are: for a subdomain a `CNAME` to the service's `onrender.com` host; for an apex an `ALIAS` to it, or the `A` record Render's custom-domain page gives |
+
+For an apex host Render also adds `www.<awsign-host>` as a redirect entry. It
+stays unverified until it has its own record: add a `www` `CNAME` to the
+`onrender.com` host, or delete that entry in Render.
 
 ## 3. Database
 
-One Render PostgreSQL instance, `awsign-db`, database `awsign`, in Virginia,
-with point-in-time recovery. Use the instance's own role; nothing else to
+One Render PostgreSQL instance, `awsign-db`, database `awsign`, in Virginia:
+plan `basic_256mb` (as Secrets and Logs), PostgreSQL 17, 5 GB, with
+point-in-time recovery. **External access: none** (an empty IP allow list),
+set when the database is created: otherwise Render opens a new database to
+the internet. The service reaches it by its internal URL. Use the instance's own role; nothing else to
 create. The service keeps its tables in schema `awsign` (the default of
 `AWSIGN_DATABASE_SCHEMA`), created by the first `awsign migrate`.
 
@@ -82,7 +103,6 @@ Environment values, exactly as `render.yaml` lists them. Set nothing else.
 | `AWSIGN_DATABASE_URL_FILE` | `/etc/secrets/awsign-database-url` | fixed path |
 | `AWID_REGISTRY_URL` | `https://api.awdid.org` | fixed: the registry the new product's organisations are registered at; read with no credential |
 | `AWSIGN_GRADING` | `hardware` | fixed ([section 6](#6-hardware-grading-and-the-metadata-disk)) |
-| `AWSIGN_MDS_MANIFEST` | `/var/lib/awsign/mds-pin-v1.json` | fixed path on the disk |
 | `AWSIGN_MDS_CACHE` | `/var/lib/awsign/mds` | fixed path on the disk |
 | `AWSIGN_TRUSTED_PROXY_IPS` | `10.0.0.0/8` and Cloudflare's published ranges, the list in `render.yaml` | fixed ([section 5](#5-client-addresses-behind-renders-proxy)) |
 
@@ -128,8 +148,9 @@ because the peer is always Render's balancer; an empty value does the same.
 
 Limits: a request sent from inside Cloudflare (a Worker) has only trusted
 entries to its right and is keyed on its leftmost entry, which it chose; and
-an IPv6 caller can rotate addresses within its prefix. Both only multiply that
-caller's budget; the per-requester budget, keyed on the signing key, still
+an IPv6 caller can rotate addresses within its prefix; and `10.0.0.0/8` lets
+any service in our Render workspace choose its own key with a forged
+`X-Forwarded-For`. All three only multiply that caller's budget; the per-requester budget, keyed on the signing key, still
 applies. When Cloudflare changes its ranges, update `render.yaml` and redeploy.
 
 **This is a hypothesis until section 7's read-back passes.**
@@ -138,110 +159,97 @@ applies. When Cloudflare changes its ranges, update `render.yaml` and redeploy.
 
 `AWSIGN_GRADING=hardware` grades a security key as `certified_hardware` only
 when its attestation verifies against the FIDO metadata the service has
-loaded; a key without attestation is graded as a passkey. It needs the FIDO
-metadata pin file and a persistent cache of the exact artifacts that pin names,
-both on the Render disk `awsign-metadata` at `/var/lib/awsign`:
+loaded; a key without attestation is graded as a passkey. The metadata pin is
+the file packaged in the image (`src/approval_service/data/mds-pin-v1.json`
+at the release's commit). The artifacts it names are cached on the Render disk
+`awsign-metadata` at `/var/lib/awsign`:
 
 | Setting | Value |
 | --- | --- |
 | `AWSIGN_GRADING` | `hardware` |
-| `AWSIGN_MDS_MANIFEST` | `/var/lib/awsign/mds-pin-v1.json`: the reviewed pin, replaced only atomically |
-| `AWSIGN_MDS_CACHE` | `/var/lib/awsign/mds`: the artifacts, directory 0700, files 0600, created by the loader |
+| `AWSIGN_MDS_CACHE` | `/var/lib/awsign/mds`: directory 0700, files 0600, created by the service |
 
-Without `AWSIGN_MDS_CACHE` the cache falls back to the home directory, which
-every deploy discards. The disk survives deploys and Render snapshots it daily.
-With metadata missing or expired, hardware-attested enrolment is refused,
-`/health/enrollment` answers 503, and sign-in, approvals and passkey enrolment
-continue; `/health` stays 200 for Render's health check.
+`AWSIGN_MDS_MANIFEST` is not set: without it the service uses the packaged
+pin. Without `AWSIGN_MDS_CACHE` the cache falls back to the home directory,
+which every deploy discards. The disk survives deploys and Render snapshots it
+daily.
 
-### A pin lives at most seven days, and installs only on its own day
+### At every start, the service installs the packaged pin itself
 
-Each pin names the exact bytes of FIDO's blob and of GlobalSign's CRLs.
-GlobalSign reissues the intermediate CRL every day, valid for seven days.
-So:
+No shell and no separate step. At start the service verifies the packaged pin
+with the ordinary loader (`approval_service.metadata_cache`) and fills the
+cache: the pin's blob and root, by digest, and GlobalSign's CRLs, fetched from
+their fixed routes and checked by their signature chain to the pinned root. A
+blob already on the disk is used without a download. If anything fails, the
+service logs `metadata load failed (<reason>)` and serves anyway: `/health`
+200, `/health/enrollment` 503, and sign-in, approvals and passkey enrolment
+continue. Only hardware-attested enrolment waits.
 
-- a pin can be fetched from upstream only until the next reissue (around
-  05:40 UTC the next day). After that only a disk that already holds its
-  bytes can load it. Install a pin on the day its renewal landed on main;
-- a pin's `valid_until` is at most seven days ahead, so the service needs a
-  new pin at least every seven days;
-- the seven-day warning (`metadata_expiring`, and exit 2 from `--check`) is
-  on from the first day of every pin. It is not an alarm.
+While it runs, the service fetches the CRLs again every hour. A CRL route that
+is down keeps the CRL already installed, which stays valid until its own
+`nextUpdate`. The disk holds what makes this safe across deploys: the installed
+sequence, the installed CRL numbers (`installed-crls.json`) and an audit line
+for each CRL installed (`crl-audit.jsonl`). Never delete or edit the disk's
+contents; restore it from Render's snapshot instead.
 
-### Read back: the disk is writable by the service user
+Warnings start seven days before the blob or a certificate expires and three
+days before a CRL does (`metadata_expiring`, and exit 2 from `--check`). A
+warning is not an alarm.
 
-The image runs as UID and GID 10001. Whether Render mounts the disk root
-writable by a non-root user is unread. In the service's Render shell, after
-the first deploy:
+### FIDO's 429
 
-```sh
-id && ls -ldn /var/lib/awsign && touch /var/lib/awsign/.w && rm /var/lib/awsign/.w && echo writable
-```
+FIDO answers `429 Too Many Requests` to repeated blob downloads from one
+address (observed twice from one host on 24 Dec 2026). A new pin's blob is not
+yet on the disk, so the first start of a release that carries a new pin
+downloads it. On a 429 the service stays up with `/health/enrollment` 503 and
+tries again by itself. Do not redeploy to retry: each start is another
+download. Until approval-service's reload backoff change lands, the service
+retries each minute; after it lands, once an hour.
 
-Expected: `uid=10001`, and `writable`. If the touch is refused, the remedy is a
-reviewed image change that creates `/var/lib/awsign` owned by `10001:10001`
-before `USER` in the Dockerfile, a new release, and this read-back again. If
-the root is still not writable, stop and report. Never run the service as
-root, and never switch to `passkey_only` to get past it: that is a policy
-change, not a fix.
+### Renewing the pin
 
-### Installing a pin, first and every time, without a restart
+1. The approval-service maintainer lands the renewal through the
+   `metadata-pin` workflow's pull request (deployment.md). It follows FIDO's
+   blob, about monthly.
+2. A release is cut from a commit of main that contains it
+   ([section 8](#8-the-release-to-deploy)).
+3. That release is deployed by digest. The deploy is stop-first, so the
+   service is down for about a minute.
+4. Read back: `https://<awsign-host>/health/enrollment` answers 200 with
+   `metadata.sequence` equal to the pin's `minimum_sequence` at the release's
+   commit, and no `metadata.reload_error`.
 
-The pin is `src/approval_service/data/mds-pin-v1.json` on approval-service
-`main`, at the merge commit that landed it. In the service's Render shell,
-fill the cache with the ordinary loader first, then put the pin in place
-with an atomic rename:
+Roll forward, never back past a pin release. The disk keeps the installed
+sequence, and an older image whose packaged pin is below it is refused
+(`metadata_rollback`): enrolment stays at 503 until a newer release is
+deployed.
 
-```sh
-SHA=<merge commit on main that landed the pin>
-python - "$SHA" <<'PY'
-import sys, urllib.request
-url = ("https://raw.githubusercontent.com/awebai/approval-service/"
-       f"{sys.argv[1]}/src/approval_service/data/mds-pin-v1.json")
-with open("/var/lib/awsign/mds-pin-v1.json.new", "wb") as out:
-    out.write(urllib.request.urlopen(url, timeout=30).read())
-PY
-python -m approval_service.metadata_cache \
-  --manifest /var/lib/awsign/mds-pin-v1.json.new --cache-dir /var/lib/awsign/mds \
-  && mv /var/lib/awsign/mds-pin-v1.json.new /var/lib/awsign/mds-pin-v1.json
-```
+### Until approval-service PR 19 is deployed: one day, seven days
 
-The loader prints the verified `sequence` and `valid_until`; on any failure it
-exits 1 and the running pin is left alone. FIDO answers `429 Too Many Requests`
-to repeated blob downloads from one address (observed twice from one host on
-24 Dec 2026): on a 429 nothing is installed; run the same commands once more
-after at least an hour, never in a loop. If the CRL day passes meanwhile, the
-pin can no longer be fetched: install the next day's renewal instead. The process reads
-`AWSIGN_MDS_MANIFEST` once a minute and installs a changed file only if it
-verifies: pins, signature, chain, CRLs, dates, and a sequence no lower than
-the one installed. Within two minutes, `https://<awsign-host>/health` shows the
-new `metadata.valid_until` and no `metadata.reload_error`, and
-`/health/enrollment` answers 200. A bad file keeps the old snapshot in use
-until that snapshot's own deadline, with `reload_error` set.
+Before PR 19, a pin names the exact bytes of GlobalSign's CRLs, and GlobalSign
+reissues the intermediate CRL every day, valid for seven days. So an image
+starts cleanly only if it is deployed before the next reissue (around 05:40
+UTC) after its pin was made. After that, only a disk that already holds those
+bytes can load it. The pin's `valid_until` is at most seven days ahead, so
+the alarm's 72-hour rule fires from day four, and the seven-day warning is on
+from the first day. The first deployment then needs a pin landed, released
+and deployed on the same day, and each renewal after it does too. Once PR 19
+is deployed, this section no longer applies and is removed.
 
-The first deploy starts with an empty disk: `/health/enrollment` answers 503
-until this install has run. Run it as step 4 of the first deployment, with a
-pin landed that day.
+### The alarm
 
-### Renewal and the alarm
-
-The approval-service maintainer lands each pin through the `metadata-pin`
-workflow's pull request (deployment.md). The operator installs it the same day.
-
-The alarm is a non-200 answer from `https://<awsign-host>/health/enrollment`,
-a `metadata.reload_error` in its body, or under 72 hours of
-`metadata.seconds_remaining` (a landed renewal that was never installed), read
-at least hourly from outside Render. `scripts/enrollment_alarm.sh
-https://<awsign-host>/health/enrollment` applies exactly that rule (approval-service
-PR 17). Render's own health check reads only `/health` and tells nobody.
-deployment.md's hourly `metadata_cache --check` cannot run as a Render cron
-job, because a cron job cannot mount the service's disk; the
-`/health/enrollment` probe covers the same deadlines, since the service
+The alarm is any of these on `https://<awsign-host>/health/enrollment`, read
+at least hourly from outside Render: a non-200 answer, a `metadata.reload_error`
+in its body, or under 72 hours of `metadata.seconds_remaining` (a renewal not
+yet deployed). `scripts/enrollment_alarm.sh https://<awsign-host>/health/enrollment`
+applies exactly that rule. Render's own health check reads only `/health` and
+tells nobody. deployment.md's hourly `metadata_cache --check` cannot run as a
+Render cron job, because a cron job cannot mount the service's disk. The
+`/health/enrollment` probe covers the same deadlines, because the service
 re-checks its snapshot against its own clock.
 
-**What runs the probe and who receives the alarm is Juan's decision, and
-it is not made yet. The service is not called up until this line names
-both.**
+**What runs the probe and who receives the alarm is Juan's decision, and it
+is not made yet. The service is not called up until this line names both.**
 
 ## 7. Order of first deployment
 
@@ -252,13 +260,21 @@ both.**
    connection URL, read from Render's connection-info API and copied in memory
    straight into the secret file. Never write it anywhere else: not to a local
    file, a log or a message.
-4. The disk and its metadata ([section 6](#6-hardware-grading-and-the-metadata-disk)).
-5. The web service with the settings above, from the release image by digest.
-   Its first start migrates and serves. If the secret file is missing or not
-   readable by the service's user (UID 10001), the start refuses with
-   `AWSIGN_DATABASE_URL_FILE cannot be read` in the log: fix the file, never the
-   user.
-6. The custom domain and its DNS record; wait until Render shows it verified.
+4. The web service with the settings above, from the release image by digest
+   (the package made public first, [section 8](#8-the-release-to-deploy)),
+   created with its disk: a Render disk is created with its service. Its first
+   start migrates and serves: `/health` 200. Read the `awsign-start:` line in
+   its log and record it with the deploy: it is what Render actually does
+   with the image's user and the disk (section 1). `action=unwritable` means
+   the metadata cannot install: stop and report. If the secret file is missing or
+   not readable by the service's user (UID 10001), the start refuses with
+   `AWSIGN_DATABASE_URL_FILE cannot be read` in the log: fix the file, never
+   the user.
+5. The metadata pin installs itself at that start, from the image, into the
+   disk ([section 6](#6-hardware-grading-and-the-metadata-disk)):
+   `/health/enrollment` answers 200 once it has; 503 if it could not.
+6. The custom domain and its DNS record ([section 2](#2-the-address)); wait
+   until Render shows it verified.
 7. Read back, below.
 
 ### Read back
@@ -270,6 +286,12 @@ Each of these must hold before the service is called up.
   hardware metadata is not loaded: section 6.
 - `https://<awsign-host>/` serves the approval page, with
   `Content-Security-Policy` and `Cache-Control: no-store` headers.
+- **The service user owns the disk.** `/health/enrollment` answering 200 with
+  `metadata.sequence` equal to the packaged pin's `minimum_sequence` proves the process,
+  as UID 10001, wrote the disk (section 6). A 503 with a logged
+  `metadata load failed (PermissionError)`, or an `action=unwritable` start line, means it could not: stop and
+  report. Never run the service as root, and never switch to `passkey_only`
+  to get past it.
 - **Client address.** Set `AWSIGN_REQUESTS_PER_IP_PER_MINUTE` to `5` and
   deploy. Then, within one minute:
   1. From one machine, send six requests, each with different forged headers:
@@ -284,11 +306,13 @@ Each of these must hold before the service is called up.
 
      Expected: `404` five times, then `429`. Forged headers do not give a
      caller a new budget.
-  2. At once, from a second machine with a different public address:
+  2. At once, from a second machine with a different public address (a
+     one-off job on another Render service):
      `curl -s -o /dev/null -w '%{http_code}\n' https://<awsign-host>/v1/read-back`.
      Expected: `404`. Callers do not share one budget.
 
-  Then unset `AWSIGN_REQUESTS_PER_IP_PER_MINUTE` and deploy again. If step 1
+  Then unset `AWSIGN_REQUESTS_PER_IP_PER_MINUTE` and deploy again. The check
+  costs these two extra stop-first deploys, each a short outage. If step 1
   ends in `404`, a forged header chooses the key: set
   `AWSIGN_TRUSTED_PROXY_IPS` to empty (one shared budget) and report. If step 2
   answers `429`, every caller shares the balancer's budget: report the
@@ -305,19 +329,29 @@ index, through `.github/workflows/image-release.yml`, whose run summary is the
 release record: the image digest, the tag and the commit. Check the image
 before deploying it:
 
+The package must be public before the service is created (below). Either
+check reads the registry, not a local image store; there must be exactly
+`linux/amd64` and `linux/arm64`, each labelled with the record's commit.
+
+With Docker:
+
 ```sh
 docker buildx imagetools inspect 'ghcr.io/awebai/awsign@sha256:<digest>' \
   --format '{{range $platform, $image := .Image}}{{$platform}} {{index $image.Config.Labels "org.opencontainers.image.revision"}}{{"\n"}}{{end}}'
 ```
 
-It prints one line per platform, read from the registry, not the local image
-store. There must be exactly `linux/amd64` and `linux/arm64`, each with the
-record's commit. Then write the digest into `render.yaml` in a reviewed
+Without Docker, anonymously against GHCR's registry API: fetch an anonymous
+pull token from `https://ghcr.io/token?scope=repository:awebai/awsign:pull`;
+`GET https://ghcr.io/v2/awebai/awsign/manifests/sha256:<digest>` (accepting
+the OCI index and Docker manifest-list types) and check its
+`Docker-Content-Digest` header is the record's digest; for each platform's
+manifest, `GET` it, then its `config` blob, and read
+`config.Labels["org.opencontainers.image.revision"]`. Then write the digest into `render.yaml` in a reviewed
 change: that file and the release record must name the same image.
 
 The first publication creates the `awsign` package in the organisation's
-registry as private; its owner makes it public once, so Render needs no
-registry credential.
+registry as private; its owner makes it public once, before step 4 of
+section 7, so Render and the check above need no registry credential.
 
 **Upgrade** to a later tag: point the service at the new digest. The new
 instance migrates before it serves. A rollback re-points to the earlier

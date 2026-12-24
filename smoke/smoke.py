@@ -27,6 +27,7 @@ import traceback
 from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -61,6 +62,7 @@ from approval_service.answers import assemble_receipt, read_answer
 from approval_service.canonical import canonical
 from approval_service.definitions import definition_ref
 from approval_service.encoding import decode, encode
+from approval_service.metadata_cache import default_manifest
 from approval_service.registration import check_registration
 from approval_service.seams import commitment, http_authorization
 from approval_service.trust import read_trust
@@ -109,6 +111,34 @@ def docker(*args, check=True, capture=True):
     if check and result.returncode != 0:
         raise RuntimeError(f"docker {args[0]} failed: {result.stderr.strip()}")
     return result.stdout.strip()
+
+
+PROBE = """
+import sys, urllib.error, urllib.request
+try:
+    print(urllib.request.urlopen(sys.argv[1], timeout=4).status)
+except urllib.error.HTTPError as error:
+    print(error.code)
+"""
+
+
+def local_status(container, path):
+    """An HTTP status read inside a service container, without its proxy."""
+    return docker(
+        "exec",
+        container,
+        "python",
+        "-c",
+        PROBE,
+        f"http://127.0.0.1:{RENDER_PORT}{path}",
+        check=False,
+    )
+
+
+def start_line(container):
+    """The start script's one line: what the platform gave it, what it did."""
+    lines = docker("logs", container).splitlines()
+    return next(line for line in lines if line.startswith("awsign-start: "))
 
 
 def own(kind, name):
@@ -475,7 +505,8 @@ async def journey(stack: AsyncExitStack):
         )
     )
 
-    # The database URL as a secret file; the disk as a volume, as on Render.
+    # The database URL as a secret file; the disk as a volume, as on Render:
+    # mounted without the image's directory copied in, so it starts root-owned.
     secrets_dir = work / "secrets"
     secrets_dir.mkdir(mode=0o755)
     url_file = secrets_dir / "awsign-database-url"
@@ -484,6 +515,19 @@ async def journey(stack: AsyncExitStack):
     disk = own("volume", f"{RUN}-disk")
     docker("volume", "create", disk)
     settings = [arg for key, value in env.items() for arg in ("-e", f"{key}={value}")]
+    # The packaged pin's hosts resolve nowhere, so its install fails the same
+    # way on every run, whatever day the pin was made: no metadata, as on a
+    # first start that cannot reach FIDO.
+    artifacts = default_manifest()["artifacts"]
+    unreachable = sorted(
+        {
+            urlsplit(spec["url"]).hostname
+            for spec in (artifacts["blob"], artifacts["root"], *artifacts["crls"])
+        }
+    )
+    settings += [
+        arg for host in unreachable for arg in ("--add-host", f"{host}:0.0.0.0")
+    ]
     docker(
         "run",
         "-d",
@@ -498,8 +542,8 @@ async def journey(stack: AsyncExitStack):
         *settings,
         "-v",
         f"{url_file}:/etc/secrets/awsign-database-url:ro",
-        "-v",
-        f"{disk}:{service['disk']['mountPath']}",
+        "--mount",
+        f"type=volume,src={disk},dst={service['disk']['mountPath']},volume-nocopy",
         image,
     )
 
@@ -549,6 +593,79 @@ async def journey(stack: AsyncExitStack):
     )
     # Hardware grading with no installed metadata: attested enrolment paused.
     assert enrollment_status == 503 and health_body["enrollment_ready"] is False
+    # The process runs as the service user, which owns the disk and wrote the
+    # metadata cache into it at start (the image's packaged pin; the fetch
+    # itself fails here, its hosts made unreachable above).
+    mount = service["disk"]["mountPath"]
+    owners = docker(
+        "exec",
+        "-u",
+        "0",
+        f"{RUN}-awsign",
+        "stat",
+        "-c",
+        "%n %u:%g",
+        "/proc/1",
+        mount,
+        f"{mount}/mds",
+    )
+    log(f"owners: {owners}")
+    (ARTIFACTS / "owners.txt").write_text(owners + "\n")
+    assert [line.split()[1] for line in owners.splitlines()] == ["10001:10001"] * 3, (
+        owners
+    )
+    starts = {"root-owned disk, root start": start_line(f"{RUN}-awsign")}
+    assert " action=chown" in starts["root-owned disk, root start"], starts
+
+    # The start on the two other disks a platform may hand it (deploy/start.sh):
+    # one already writable by the service user; one it cannot write, when the
+    # platform starts the image as 10001. Both must serve.
+    async def side_case(label, nocopy, user, readonly=False):
+        volume = own("volume", f"{RUN}-disk-{label}")
+        docker("volume", "create", volume)
+        name = own("container", f"{RUN}-awsign-{label}")
+        docker(
+            "run",
+            "-d",
+            "--name",
+            name,
+            "--network",
+            f"{RUN}-internal",
+            "-e",
+            f"PORT={RENDER_PORT}",
+            *settings,
+            "-v",
+            f"{url_file}:/etc/secrets/awsign-database-url:ro",
+            "--mount",
+            f"type=volume,src={volume},dst={mount}"
+            + (",volume-nocopy" if nocopy else "")
+            + (",readonly" if readonly else ""),
+            *user,
+            image,
+        )
+
+        async def up():
+            return await asyncio.to_thread(local_status, name, "/health") == "200"
+
+        await wait_for(up, f"awsign ({label})")
+        return name, await asyncio.to_thread(local_status, name, "/health/enrollment")
+
+    name, enrolment = await side_case("writable", nocopy=False, user=())
+    starts["writable disk, root start"] = start_line(name)
+    assert " action=none" in starts["writable disk, root start"], starts
+    assert enrolment == "503", enrolment
+    name, enrolment = await side_case(
+        "unwritable", nocopy=True, user=("--user", "10001:10001")
+    )
+    starts["root-owned disk, start as 10001"] = start_line(name)
+    assert " action=unwritable" in starts["root-owned disk, start as 10001"], starts
+    assert enrolment == "503", enrolment
+    name, enrolment = await side_case("readonly", nocopy=True, user=(), readonly=True)
+    starts["read-only disk, root start"] = start_line(name)
+    assert " action=unwritable" in starts["read-only disk, root start"], starts
+    assert enrolment == "503", enrolment
+    log(f"starts: {json.dumps(starts)}")
+    (ARTIFACTS / "starts.json").write_text(json.dumps(starts, indent=2))
     signed = Signed(client, origin)
     empty = {"team_certificate": None, "id_chain": []}
 
