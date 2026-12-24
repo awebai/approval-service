@@ -27,13 +27,18 @@ def manifest(transport, *, sequence=1, entries=None):
             "max_bytes": 1048576,
         }
 
+    def route(name, raw):
+        path = f"/{name}"
+        payloads[path] = raw
+        return {"url": origin + path, "max_bytes": 1048576}
+
     return {
         "version": 1,
         "minimum_sequence": 1,
         "artifacts": {
             "blob": artifact("blob", inputs["blob"]),
             "root": artifact("root", inputs["root_der"]),
-            "crls": [artifact("crl", inputs["crls"][0])],
+            "crls": [route("crl", inputs["crls"][0])],
         },
     }
 
@@ -46,9 +51,10 @@ def test_download_pin_verify_then_reuse_private_disk_cache(transport, tmp_path):
     assert len(transport[2]) == 3
     assert stat.S_IMODE(cache.stat().st_mode) == 0o700
     assert all(stat.S_IMODE(p.stat().st_mode) == 0o600 for p in cache.iterdir())
-    # Every cache hit still verifies hashes, signature, chain and CRLs. No GET.
+    # Every cache hit still verifies hashes, signature, chain and CRLs. The
+    # pinned blob and root come from disk; the CRL is fetched from its route.
     assert fetch_and_pin(cache, manifest=config, now=NOW).digest == result.digest
-    assert len(transport[2]) == 3
+    assert transport[2] == ["/1/blob", "/1/root", "/crl", "/crl"]
     assert json.loads((cache / "installed-sequence.json").read_text()) == {
         "sequence": 1
     }

@@ -25,7 +25,9 @@ data. Changing policy is an operator action, never an enrollment parameter.
 `.github/workflows/metadata-pin.yml` runs daily and on manual dispatch. It fetches
 FIDO's live blob and the configured CRLs, verifies their real chain, JWT, dates,
 revocation and sequence under the EXISTING pinned root, then opens or updates a
-pin-only PR. The approval-service maintainer reviews the latest head and lands
+pin-only PR. The pin names the blob and the root by sha256 and each CRL by its
+fixed route only, so it changes when FIDO publishes a new blob or the root is
+changed, not when a CRL is reissued. The approval-service maintainer reviews the latest head and lands
 it. The job never merges, tags, publishes a release or deploys. It never commits
 vendor data or follows a root/CRL URL discovered in the new blob. A root change,
 new CRL route, rollback, verification failure or unavailable upstream stops the
@@ -34,14 +36,34 @@ failures such as 429. The next scheduled run checks upstream again. The
 repository owner must enable scheduled Actions and allow its token to open PRs.
 The maintainer watches failed runs and pending pin PRs. The run
 summary records the earliest cutoff from the verified proposal. Each proposal
-also records that verified deadline as `valid_until` beside its artifact pins.
+also records its blob or certificate deadline as `valid_until` beside its pins.
 The run fails if the cutoff of the pin on main is under 72 hours away and a
 renewal PR is still open. Runtime still verifies the pinned artifacts at its
 own clock.
 
 A pin to FIDO's live URL cannot bootstrap an empty cache after FIDO replaces that
 file. Keep the exact verified artifacts in a persistent external cache; their
-bytes are not placed in Git, Actions artifacts or the container image. A newly
+bytes are not placed in Git, Actions artifacts or the container image.
+
+CRLs are verified by chain, not by bytes. Every load fetches each CRL from its
+fixed route in the pin (never a distribution point named by a certificate) and
+installs it only when: it parses as a v2 CRL with a CRL number and nextUpdate;
+its issuer is a CA on the chain built to the pinned root, by name, by
+authorityKeyIdentifier equal to that CA's subjectKeyIdentifier, and by a
+signature under that CA's key with an allowed algorithm (RSA or ECDSA with
+SHA-256/384/512); thisUpdate is at most five minutes ahead and now is before
+nextUpdate; it is neither a delta nor carries an issuing distribution point,
+an unrecognised critical extension or a critical entry extension; and its CRL
+number and thisUpdate are not lower than the installed CRL for that route. An
+equal number with different bytes is refused and logged as an error. Every
+non-root certificate on the path must be covered by exactly one CRL of its own
+issuer. A refused CRL or an unavailable route leaves the installed CRL in use
+until its own nextUpdate; after that, hardware grading refuses with
+`crl_expired` (never as "not revoked", and distinct from
+`metadata_signer_revoked`). The cache directory holds `installed-crls.json`
+(number, thisUpdate and sha256 per route) and appends every installed CRL to
+`crl-audit.jsonl` (route, sha256, issuer, number, thisUpdate, nextUpdate).
+The root pin and the route list change only by a reviewed pin. A newly
 installed machine must use a current reviewed pin, or an operator-provided copy
 of the exact cached artifacts (all pins and cryptographic checks still run).
 Neither option extends the original input deadlines. Before deploying a new
@@ -60,8 +82,10 @@ There is no download per approval. The cache directory is 0700 and files are
 roll it back. An unsuccessful refresh leaves the previous policy in place only
 until its original deadline; it does not grant a grace period or lower grade.
 
-Operator warning begins seven days before the EARLIEST verified input deadline:
-the blob's `next_update`, signer/root certificate expiry or required CRL expiry.
+Operator warning begins seven days before the blob's `next_update` or a
+signer/root certificate expiry, and two days before a CRL's nextUpdate (the
+process refreshes CRLs itself, so two days left means its refreshes failed).
+Validity still ends at the EARLIEST of all of them.
 `EnrollmentGrading.status()` reports the deadline, seconds remaining, warning
 and whether enrollment is ready. The service health composition must expose
 these facts to its deployment monitor. Independently, run this command at least
@@ -173,7 +197,8 @@ evidence grade.
 For hardware grading, set `AWSIGN_MDS_MANIFEST` to a persistent operator-owned
 JSON pin file and `AWSIGN_MDS_CACHE` to its private artifact cache. Install a
 reviewed manifest by replacing that file atomically. The process checks it once
-per minute; only a successfully pinned, signed, chain/CRL-checked, non-rollback
+per minute, and re-verifies an unchanged one with freshly fetched CRLs once an
+hour; only a successfully pinned, signed, chain/CRL-checked, non-rollback
 snapshot replaces the running one. The key holder uses the same loader and
 watcher with `--mds-manifest FILE --mds-cache DIR`.
 
@@ -186,8 +211,9 @@ Unattested registrations still receive passkey grade; an attested key is never
 silently downgraded. Sign-in and approvals continue. Metadata failures cannot
 stop the watcher from installing a later verified replacement.
 
-The [bundled manifest](../src/approval_service/data/mds-pin-v1.json) records its
-earliest verified expiry as `valid_until`.
+The [bundled manifest](../src/approval_service/data/mds-pin-v1.json) records the
+earliest blob or certificate expiry as `valid_until`; CRL deadlines are not part
+of the pin.
 The maintainer's daily metadata-pin workflow verifies upstream changes under
 the existing pinned root and opens the review request. The service maintainer
 reviews/lands the pin; deployment operators install it before the earliest

@@ -25,7 +25,8 @@ def test_unchanged_upstream_does_not_create_a_daily_pin_diff(transport, tmp_path
     proposed = propose_pin(current, cache_dir=cache, now=NOW)
     assert proposed == current
     assert fetch_and_pin(cache, manifest=proposed, now=NOW).sequence == 1
-    assert transport[2] == ["/1/root", "/1/blob", "/1/crl"]
+    # The CRL is verified but not pinned; the loader fetches it again itself.
+    assert transport[2] == ["/1/root", "/1/blob", "/crl", "/crl"]
 
 
 @pytest.mark.parametrize("headers", [{}, {"Retry-After": "120"}])
@@ -68,7 +69,9 @@ def test_new_signed_blob_is_verified_and_proposed_without_changing_root(
     assert proposed["artifacts"]["blob"]["sha256"] == new["blob_sha256"]
     assert proposed["artifacts"]["root"] == current["artifacts"]["root"]
     assert proposed["next_update"] == "2026-11-25"
-    assert proposed["valid_until"] == "2026-11-22T21:00:00Z"
+    # The pin records blob and certificate deadlines, not the CRL's.
+    assert proposed["valid_until"] == "2026-11-25T00:00:00Z"
+    assert proposed["artifacts"]["crls"] == current["artifacts"]["crls"]
     assert proposed["retrieved_at"] == NOW.isoformat()
 
 
@@ -88,7 +91,7 @@ def test_upstream_replacement_cannot_create_a_pin_without_trust(
     elif fault == "untrusted_root":
         current["artifacts"]["root"]["sha256"] = "0" * 64
     else:
-        transport[1]["/1/crl"] = b"not a CRL"
+        transport[1]["/crl"] = b"not a CRL"
     before = copy.deepcopy(current)
     with pytest.raises((ValueError, MetadataRefused)):
         propose_pin(current, cache_dir=tmp_path / "cache", now=NOW)

@@ -118,22 +118,55 @@ def metadata_signer(now):
         san="mds.fidoalliance.org",
         now=now,
     )
-    crl = (
+    return root, signer, signer_key, root_key
+
+
+def metadata_crl(
+    *,
+    now=NOW,
+    number=1,
+    last_update=None,
+    next_update=None,
+    revoked=(),
+    extensions=(),
+    entry_extensions=(),
+    authority_key=None,
+    algorithm=None,
+):
+    """A CRL from the metadata root, the issuer of the metadata signer."""
+    root, _signer, _key, root_key = metadata_signer(now)
+    builder = (
         x509.CertificateRevocationListBuilder()
         .issuer_name(root.subject)
-        .last_update(now - timedelta(days=1))
-        .next_update(now + timedelta(days=7))
+        .last_update(last_update or now - timedelta(days=1))
+        .next_update(next_update or now + timedelta(days=7))
         .add_extension(
-            x509.AuthorityKeyIdentifier.from_issuer_public_key(root_key.public_key()),
+            x509.AuthorityKeyIdentifier.from_issuer_public_key(
+                (authority_key or root_key).public_key()
+            ),
             critical=False,
         )
-        .sign(root_key, hashes.SHA256())
     )
-    return root, signer, signer_key, crl
+    if number is not None:
+        builder = builder.add_extension(x509.CRLNumber(number), critical=False)
+    for value, critical in extensions:
+        builder = builder.add_extension(value, critical=critical)
+    for serial in revoked:
+        entry = (
+            x509.RevokedCertificateBuilder()
+            .serial_number(serial)
+            .revocation_date(now - timedelta(days=1))
+        )
+        for value, critical in entry_extensions:
+            entry = entry.add_extension(value, critical=critical)
+        builder = builder.add_revoked_certificate(entry.build())
+    return builder.sign(root_key, algorithm or hashes.SHA256()).public_bytes(
+        Encoding.DER
+    )
 
 
 def signed_metadata(entries, *, sequence=1, next_update=None, now=NOW):
-    root, signer, key, crl = metadata_signer(now)
+    root, signer, key, _root_key = metadata_signer(now)
     header = {
         "alg": "RS256",
         "x5c": [base64.b64encode(signer.public_bytes(Encoding.DER)).decode()],
@@ -155,7 +188,7 @@ def signed_metadata(entries, *, sequence=1, next_update=None, now=NOW):
     return {
         "blob": blob,
         "root_der": root_der,
-        "crls": [crl.public_bytes(Encoding.DER)],
+        "crls": [metadata_crl(now=now)],
         "blob_sha256": hashlib.sha256(blob).hexdigest(),
         "root_sha256": hashlib.sha256(root_der).hexdigest(),
         "minimum_sequence": 1,

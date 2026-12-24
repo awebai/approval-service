@@ -6,14 +6,14 @@ import base64
 import hashlib
 import json
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from importlib.resources import files
-from itertools import pairwise
 
 from cryptography import x509
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
+from cryptography.x509.oid import ExtensionOID, SignatureAlgorithmOID
 from cryptography.x509.verification import PolicyBuilder, Store, VerificationError
 
 POLICY = json.loads(
@@ -22,6 +22,25 @@ POLICY = json.loads(
 
 
 METADATA_WARNING_SECONDS = 7 * 86400
+# CRLs are fetched from their fixed routes by the process itself; warn when a
+# revocation input has two days left without a successful refresh.
+REVOCATION_WARNING_SECONDS = 2 * 86400
+CRL_CLOCK_SKEW = timedelta(minutes=5)
+CRL_SIGNATURE_ALGORITHMS = frozenset(
+    {
+        SignatureAlgorithmOID.RSA_WITH_SHA256,
+        SignatureAlgorithmOID.RSA_WITH_SHA384,
+        SignatureAlgorithmOID.RSA_WITH_SHA512,
+        SignatureAlgorithmOID.ECDSA_WITH_SHA256,
+        SignatureAlgorithmOID.ECDSA_WITH_SHA384,
+        SignatureAlgorithmOID.ECDSA_WITH_SHA512,
+    }
+)
+# The only CRL extensions this verifier understands; any other critical one
+# refuses the CRL. Delta and issuing-distribution-point CRLs are refused.
+CRL_EXTENSIONS = frozenset(
+    {ExtensionOID.CRL_NUMBER, ExtensionOID.AUTHORITY_KEY_IDENTIFIER}
+)
 
 
 def metadata_health(snapshot, *, now):
@@ -31,7 +50,9 @@ def metadata_health(snapshot, *, now):
         "metadata_expired"
         if remaining <= 0
         else "metadata_expiring"
-        if remaining <= METADATA_WARNING_SECONDS
+        if (snapshot.pin_until - now).total_seconds() <= METADATA_WARNING_SECONDS
+        or (snapshot.revocation_until - now).total_seconds()
+        <= REVOCATION_WARNING_SECONDS
         else None
     )
     return {
@@ -39,6 +60,7 @@ def metadata_health(snapshot, *, now):
         "digest": snapshot.digest,
         "next_update": snapshot.next_update.isoformat(),
         "valid_until": snapshot.valid_until.isoformat(),
+        "revocation_until": snapshot.revocation_until.isoformat(),
         "seconds_remaining": remaining,
         "warning": warning,
     }
@@ -87,6 +109,16 @@ def _withdrawal_scope(report):
 
 
 @dataclass(frozen=True)
+class CrlFacts:
+    sha256: str
+    issuer: str
+    covers: int
+    number: int
+    this_update: datetime
+    next_update: datetime
+
+
+@dataclass(frozen=True)
 class Snapshot:
     digest: str
     sequence: int
@@ -94,6 +126,11 @@ class Snapshot:
     entries: tuple[dict, ...]
     by_aaguid: dict[str, dict]
     valid_until: datetime
+    # Blob and certificate deadlines only: what a reviewed pin records.
+    pin_until: datetime
+    # Earliest nextUpdate of the CRLs this snapshot was checked against.
+    revocation_until: datetime
+    crls: tuple[CrlFacts, ...] = ()
 
     def has_effective_withdrawal(self, aaguid, *, now, certificate_hashes):
         """Check explicit withdrawals for an inventoried model and verified chain."""
@@ -160,10 +197,76 @@ class Snapshot:
         return entry
 
 
-def load_snapshot(
-    *, blob, root_der, crls, blob_sha256, root_sha256, minimum_sequence, now
-):
-    """Verify supplied public artifacts before allowing any model lookup."""
+def _crl_version_2(crl):
+    # tbsCertList is a SEQUENCE whose first element, for v2, is INTEGER 1.
+    tbs = crl.tbs_certlist_bytes
+    start = 2 if tbs[1] < 0x80 else 2 + (tbs[1] & 0x7F)
+    return tbs[0] == 0x30 and tbs[start : start + 3] == b"\x02\x01\x01"
+
+
+def crl_facts(raw, chain, *, now):
+    """Verify one CRL fetched from a fixed route against the verified chain.
+
+    The route is trusted operator input; the bytes are not. Its issuer must be
+    a CA on the chain built to the pinned root, by name, key identifier and
+    signature. Expiry is its own refusal, never "not revoked".
+    """
+    try:
+        crl = x509.load_der_x509_crl(raw)
+        revoked = list(crl)
+    except ValueError as exc:
+        raise MetadataRefused("crl_invalid") from exc
+    if not _crl_version_2(crl):
+        raise MetadataRefused("crl_version")
+    if crl.signature_algorithm_oid not in CRL_SIGNATURE_ALGORITHMS:
+        raise MetadataRefused("crl_signature_algorithm")
+    covers = [i for i, ca in enumerate(chain) if i and ca.subject == crl.issuer]
+    if len(covers) != 1:
+        raise MetadataRefused("crl_issuer_unknown")
+    ca = chain[covers[0]]
+    try:
+        authority = crl.extensions.get_extension_for_class(
+            x509.AuthorityKeyIdentifier
+        ).value.key_identifier
+        subject = ca.extensions.get_extension_for_class(
+            x509.SubjectKeyIdentifier
+        ).value.digest
+        number = crl.extensions.get_extension_for_class(x509.CRLNumber).value.crl_number
+    except x509.ExtensionNotFound as exc:
+        raise MetadataRefused("crl_extension_missing") from exc
+    if authority is None or authority != subject:
+        raise MetadataRefused("crl_key_identifier")
+    if not crl.is_signature_valid(ca.public_key()):
+        raise MetadataRefused("crl_signature")
+    for ext in crl.extensions:
+        if isinstance(
+            ext.value, (x509.DeltaCRLIndicator, x509.IssuingDistributionPoint)
+        ):
+            raise MetadataRefused("crl_scope_unsupported")
+        if ext.critical and ext.oid not in CRL_EXTENSIONS:
+            raise MetadataRefused("crl_critical_extension")
+    # A critical entry extension (certificate issuer, for one) is not understood.
+    if any(ext.critical for entry in revoked for ext in entry.extensions):
+        raise MetadataRefused("crl_critical_extension")
+    this_update, next_update = crl.last_update_utc, crl.next_update_utc
+    if next_update is None:
+        raise MetadataRefused("crl_next_update_missing")
+    if this_update > now + CRL_CLOCK_SKEW:
+        raise MetadataRefused("crl_not_yet_valid")
+    if now >= next_update:
+        raise MetadataRefused("crl_expired")
+    return CrlFacts(
+        hashlib.sha256(raw).hexdigest(),
+        crl.issuer.rfc4514_string(),
+        covers[0],
+        number,
+        this_update,
+        next_update,
+    )
+
+
+def verify_chain(*, blob, root_der, blob_sha256, root_sha256, now):
+    """Check the pins and build the blob signer's chain to the pinned root."""
     try:
         if (
             now.tzinfo is None
@@ -196,36 +299,42 @@ def load_snapshot(
             .build_server_verifier(x509.DNSName("mds.fidoalliance.org"))
             .verify(certificates[0], certificates[1:])
         )
-        revocations = [x509.load_der_x509_crl(raw) for raw in crls]
-        validation_deadlines = [c.not_valid_after_utc for c in chain]
-        for certificate, parent in pairwise(chain):
-            valid = []
-            for crl in revocations:
-                if crl.issuer != parent.subject or not crl.is_signature_valid(
-                    parent.public_key()
-                ):
-                    continue
-                if (
-                    crl.next_update_utc is None
-                    or not crl.last_update_utc <= now < crl.next_update_utc
-                ):
-                    continue
-                if any(
-                    isinstance(
-                        ext.value,
-                        (x509.DeltaCRLIndicator, x509.IssuingDistributionPoint),
-                    )
-                    for ext in crl.extensions
-                ):
-                    continue
-                valid.append(crl)
-            if not valid:
+        return header64, payload64, signature64, chain
+    except MetadataRefused:
+        raise
+    except (ValueError, KeyError, TypeError, UnicodeError, VerificationError) as exc:
+        raise MetadataRefused("metadata_invalid") from exc
+
+
+def load_snapshot(
+    *, blob, root_der, crls, blob_sha256, root_sha256, minimum_sequence, now
+):
+    """Verify supplied public artifacts before allowing any model lookup.
+
+    Every CRL must verify, and every non-root certificate on the path must be
+    checked against exactly one CRL of its own issuer.
+    """
+    header64, payload64, signature64, chain = verify_chain(
+        blob=blob,
+        root_der=root_der,
+        blob_sha256=blob_sha256,
+        root_sha256=root_sha256,
+        now=now,
+    )
+    try:
+        facts = tuple(crl_facts(raw, chain, now=now) for raw in crls)
+        by_issuer = {}
+        for fact, raw in zip(facts, crls, strict=True):
+            if fact.covers in by_issuer:
+                raise MetadataRefused("crl_issuer_duplicate")
+            by_issuer[fact.covers] = x509.load_der_x509_crl(raw)
+        for index, certificate in enumerate(chain[:-1]):
+            crl = by_issuer.get(index + 1)
+            if crl is None:
                 raise MetadataRefused("metadata_revocation_unavailable")
-            validation_deadlines.append(max(crl.next_update_utc for crl in valid))
-            if any(
+            if (
                 crl.get_revoked_certificate_by_serial_number(certificate.serial_number)
                 is not None
-                for crl in valid
             ):
                 raise MetadataRefused("metadata_signer_revoked")
         key = chain[0].public_key()
@@ -259,13 +368,18 @@ def load_snapshot(
                 if name in index:
                     raise MetadataRefused("metadata_model_duplicate")
                 index[name] = entry
+        pin_until = min(next_update, *(c.not_valid_after_utc for c in chain))
+        revocation_until = min(fact.next_update for fact in facts)
         return Snapshot(
             blob_sha256,
             sequence,
             next_update,
             tuple(entries),
             index,
-            min(next_update, *validation_deadlines),
+            min(pin_until, revocation_until),
+            pin_until,
+            revocation_until,
+            facts,
         )
     except MetadataRefused:
         raise

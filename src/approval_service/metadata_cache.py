@@ -3,6 +3,12 @@
 The hosted process uses this same loader before installing its Snapshot. Its
 manifest is trusted operator configuration, never an HTTP request parameter.
 No FIDO blob is distributed with the code. Expired inputs fail, never downgrade.
+
+The blob and root are pinned by digest. CRLs are named only by their fixed
+routes: each load fetches them, verifies each under the pinned chain, and
+installs one only if its CRL number and thisUpdate do not go back. When a
+route is unavailable or its CRL is refused, the installed CRL stays in use
+until its own nextUpdate. Every installed CRL is appended to crl-audit.jsonl.
 """
 
 from __future__ import annotations
@@ -11,6 +17,7 @@ import argparse
 import fcntl
 import hashlib
 import json
+import logging
 import os
 import re
 import stat
@@ -23,7 +30,15 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from .metadata import load_snapshot, metadata_health
+from .metadata import (
+    MetadataRefused,
+    crl_facts,
+    load_snapshot,
+    metadata_health,
+    verify_chain,
+)
+
+logger = logging.getLogger(__name__)
 
 
 class CacheRefused(ValueError):
@@ -133,6 +148,86 @@ def _artifact(client, cache, spec):
     return raw
 
 
+def _crl_specs(artifacts):
+    crls = artifacts["crls"]
+    if not isinstance(crls, list) or not 1 <= len(crls) <= 4:
+        raise CacheRefused("manifest_invalid")
+    for spec in crls:
+        if not isinstance(spec, dict) or set(spec) != {"url", "max_bytes"}:
+            raise CacheRefused("manifest_invalid")
+    if len({spec["url"] for spec in crls}) != len(crls):
+        raise CacheRefused("manifest_invalid")
+    return crls
+
+
+def _installed_crls(cache):
+    path = cache / "installed-crls.json"
+    state = json.loads(_read(path, 65536)) if path.exists() else {}
+    if not isinstance(state, dict) or not all(
+        isinstance(v, dict)
+        and set(v) == {"sha256", "number", "this_update"}
+        and re.fullmatch("[0-9a-f]{64}", str(v["sha256"]))
+        and type(v["number"]) is int
+        and isinstance(v["this_update"], str)
+        for v in state.values()
+    ):
+        raise CacheRefused("installed_crls_invalid")
+    return state
+
+
+def _audit(cache, url, fact, now):
+    record = {
+        "installed_at": now.isoformat(),
+        "url": url,
+        "sha256": fact.sha256,
+        "issuer": fact.issuer,
+        "number": fact.number,
+        "this_update": fact.this_update.isoformat(),
+        "next_update": fact.next_update.isoformat(),
+    }
+    fd = os.open(
+        cache / "crl-audit.jsonl",
+        os.O_CREAT | os.O_WRONLY | os.O_APPEND | os.O_NOFOLLOW,
+        0o600,
+    )
+    with os.fdopen(fd, "a") as out:
+        out.write(json.dumps(record, sort_keys=True) + "\n")
+        out.flush()
+        os.fsync(out.fileno())
+    logger.info("installed CRL %s", json.dumps(record, sort_keys=True))
+
+
+def _select_crl(client, cache, spec, installed, chain, now):
+    """Return (raw, fact, changed): a fresh verified CRL, else the installed one."""
+    try:
+        raw = _download(client, spec)
+    except (httpx.HTTPError, CacheRefused) as error:
+        logger.warning("CRL route unavailable %s (%s)", spec["url"], type(error).__name__)
+        raw = None
+    if raw is not None:
+        try:
+            fact = crl_facts(raw, chain, now=now)
+            if installed is not None:
+                if fact.number < installed["number"] or fact.this_update < (
+                    datetime.fromisoformat(installed["this_update"])
+                ):
+                    raise MetadataRefused("crl_rollback")
+                if fact.number == installed["number"] and (
+                    fact.sha256 != installed["sha256"]
+                ):
+                    raise MetadataRefused("crl_number_reused")
+            return raw, fact, installed is None or fact.sha256 != installed["sha256"]
+        except MetadataRefused as refusal:
+            # Not a network failure: the route served a CRL that must not be used.
+            logger.error("CRL refused %s (%s)", spec["url"], refusal)
+    if installed is None:
+        raise MetadataRefused("metadata_revocation_unavailable")
+    raw = _read(cache / (installed["sha256"] + ".artifact"), spec["max_bytes"])
+    if hashlib.sha256(raw).hexdigest() != installed["sha256"]:
+        raise CacheRefused("artifact_pin_mismatch")
+    return raw, crl_facts(raw, chain, now=now), False
+
+
 def fetch_and_pin(cache_dir, *, manifest=None, now=None):
     """Return a fully verified Snapshot, preserving a monotonic installed sequence.
 
@@ -164,24 +259,44 @@ def fetch_and_pin(cache_dir, *, manifest=None, now=None):
         ):
             raise CacheRefused("installed_sequence_invalid")
         artifacts = manifest["artifacts"]
-        if (
-            set(artifacts) != {"blob", "root", "crls"}
-            or not isinstance(artifacts["crls"], list)
-            or not 1 <= len(artifacts["crls"]) <= 4
-        ):
+        if set(artifacts) != {"blob", "root", "crls"}:
             raise CacheRefused("manifest_invalid")
+        specs = _crl_specs(artifacts)
+        crl_state = _installed_crls(cache)
         with httpx.Client(timeout=15, follow_redirects=False) as client:
             blob = _artifact(client, cache, artifacts["blob"])
             root = _artifact(client, cache, artifacts["root"])
-            crls = [_artifact(client, cache, spec) for spec in artifacts["crls"]]
+            *_, chain = verify_chain(
+                blob=blob,
+                root_der=root,
+                blob_sha256=artifacts["blob"]["sha256"],
+                root_sha256=artifacts["root"]["sha256"],
+                now=now,
+            )
+            selected = [
+                _select_crl(client, cache, spec, crl_state.get(spec["url"]), chain, now)
+                for spec in specs
+            ]
         snapshot = load_snapshot(
             blob=blob,
             root_der=root,
-            crls=crls,
+            crls=[raw for raw, _fact, _changed in selected],
             blob_sha256=artifacts["blob"]["sha256"],
             root_sha256=artifacts["root"]["sha256"],
             minimum_sequence=max(manifest["minimum_sequence"], installed["sequence"]),
             now=now,
+        )
+        for spec, (raw, fact, changed) in zip(specs, selected, strict=True):
+            if changed:
+                _atomic(cache / (fact.sha256 + ".artifact"), raw)
+                crl_state[spec["url"]] = {
+                    "sha256": fact.sha256,
+                    "number": fact.number,
+                    "this_update": fact.this_update.isoformat(),
+                }
+                _audit(cache, spec["url"], fact, now)
+        _atomic(
+            cache / "installed-crls.json", json.dumps(crl_state, sort_keys=True).encode()
         )
         _atomic(sequence_path, json.dumps({"sequence": snapshot.sequence}).encode())
         return snapshot
@@ -196,7 +311,8 @@ def main():
     parser.add_argument(
         "--check",
         action="store_true",
-        help="exit 2 when a verified input expires within seven days",
+        help="exit 2 inside the warning window (seven days for the blob and "
+        "certificates, two days for a CRL)",
     )
     args = parser.parse_args()
     manifest = json.loads(args.manifest.read_text()) if args.manifest else None

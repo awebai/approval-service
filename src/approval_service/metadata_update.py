@@ -12,7 +12,7 @@ from pathlib import Path
 import httpx
 
 from .metadata import load_snapshot
-from .metadata_cache import _artifact, _atomic, _cache, _download, _lock
+from .metadata_cache import _artifact, _atomic, _cache, _crl_specs, _download, _lock
 
 
 def propose_pin(current, *, cache_dir, now=None):
@@ -22,6 +22,8 @@ def propose_pin(current, *, cache_dir, now=None):
     are never trusted because they came over HTTPS or had a computable hash.
     Only the chain/JWT/CRL verifier admits them. Unknown roots/CRL routes require
     a manual reviewed change; this function discovers neither from the blob.
+    CRLs are verified here but not pinned: the process fetches them from the
+    same fixed routes. The pin changes only with the blob or the root.
     """
     now = datetime.now(UTC) if now is None else now
     proposed = copy.deepcopy(current)
@@ -30,12 +32,7 @@ def propose_pin(current, *, cache_dir, now=None):
         artifacts = current["artifacts"]
         root = _artifact(client, cache, artifacts["root"])
         blob = _download(client, artifacts["blob"])
-        if (
-            not isinstance(artifacts["crls"], list)
-            or not 1 <= len(artifacts["crls"]) <= 4
-        ):
-            raise ValueError("manifest_invalid")
-        crls = [_download(client, spec) for spec in artifacts["crls"]]
+        crls = [_download(client, spec) for spec in _crl_specs(artifacts)]
         blob_hash = hashlib.sha256(blob).hexdigest()
         snapshot = load_snapshot(
             blob=blob,
@@ -47,20 +44,17 @@ def propose_pin(current, *, cache_dir, now=None):
             now=now,
         )
         proposed["artifacts"]["blob"]["sha256"] = blob_hash
-        for spec, raw in zip(proposed["artifacts"]["crls"], crls, strict=True):
-            spec["sha256"] = hashlib.sha256(raw).hexdigest()
         proposed["minimum_sequence"] = snapshot.sequence
         proposed["next_update"] = snapshot.next_update.strftime("%Y-%m-%d")
-        proposed["valid_until"] = snapshot.valid_until.strftime("%Y-%m-%dT%H:%M:%SZ")
+        proposed["valid_until"] = snapshot.pin_until.strftime("%Y-%m-%dT%H:%M:%SZ")
         unchanged = (
             proposed["artifacts"] == current["artifacts"]
             and proposed["minimum_sequence"] == current["minimum_sequence"]
             and proposed["next_update"] == current.get("next_update")
             and proposed["valid_until"] == current.get("valid_until")
         )
-        # The receipt revalidates these same verified inputs, even without a pin diff.
-        for raw in [blob, *crls]:
-            _atomic(cache / (hashlib.sha256(raw).hexdigest() + ".artifact"), raw)
+        # The receipt revalidates this same verified blob, even without a pin diff.
+        _atomic(cache / (blob_hash + ".artifact"), blob)
         if unchanged:
             return copy.deepcopy(current)
         proposed["retrieved_at"] = now.isoformat()
