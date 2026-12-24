@@ -33,8 +33,10 @@ action=…`, stating what Render gave it and what it did:
 - `action=none`: the disk is already writable by the service user;
 - `action=chown`: it started as root and the disk was not: it ran one
   command as root, `chown 10001:10001 /var/lib/awsign` (the mount point only);
-- `action=unwritable`: it did not start as root and cannot write the disk. It
-  still serves; hardware enrolment stays paused (`/health/enrollment` 503).
+- `action=unwritable`: the service user cannot write the disk, either because
+  it did not start as root or because the chown was refused or did not help
+  (a read-only disk). It still serves; hardware enrolment stays paused
+  (`/health/enrollment` 503).
 
 Started as root, it then becomes UID and GID 10001, with group 1000 (the
 group of Render's secret files), no capabilities and no way back; started as

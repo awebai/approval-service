@@ -620,7 +620,7 @@ async def journey(stack: AsyncExitStack):
     # The start on the two other disks a platform may hand it (deploy/start.sh):
     # one already writable by the service user; one it cannot write, when the
     # platform starts the image as 10001. Both must serve.
-    async def side_case(label, nocopy, user):
+    async def side_case(label, nocopy, user, readonly=False):
         volume = own("volume", f"{RUN}-disk-{label}")
         docker("volume", "create", volume)
         name = own("container", f"{RUN}-awsign-{label}")
@@ -638,7 +638,8 @@ async def journey(stack: AsyncExitStack):
             f"{url_file}:/etc/secrets/awsign-database-url:ro",
             "--mount",
             f"type=volume,src={volume},dst={mount}"
-            + (",volume-nocopy" if nocopy else ""),
+            + (",volume-nocopy" if nocopy else "")
+            + (",readonly" if readonly else ""),
             *user,
             image,
         )
@@ -658,6 +659,10 @@ async def journey(stack: AsyncExitStack):
     )
     starts["root-owned disk, start as 10001"] = start_line(name)
     assert " action=unwritable" in starts["root-owned disk, start as 10001"], starts
+    assert enrolment == "503", enrolment
+    name, enrolment = await side_case("readonly", nocopy=True, user=(), readonly=True)
+    starts["read-only disk, root start"] = start_line(name)
+    assert " action=unwritable" in starts["read-only disk, root start"], starts
     assert enrolment == "503", enrolment
     log(f"starts: {json.dumps(starts)}")
     (ARTIFACTS / "starts.json").write_text(json.dumps(starts, indent=2))

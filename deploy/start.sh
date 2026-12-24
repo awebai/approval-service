@@ -13,12 +13,18 @@ found="uid=$uid gid=$(id -g) groups=$(id -G | tr ' ' ,) disk=$(stat -c '%u:%g %a
 if [ "$uid" -eq 0 ]; then
   # As the service user, with group 1000: the group Render gives secret files.
   as_service="setpriv --reuid=10001 --regid=10001 --groups=1000 --inh-caps=-all --bounding-set=-all --no-new-privs"
-  if $as_service sh -c 'test -w "$1" && test -x "$1"' check "$disk"; then
+  writable() { $as_service sh -c 'test -w "$1" && test -x "$1"' check "$disk"; }
+  if writable; then
     echo "awsign-start: $found action=none"
   else
-    # The one act as root: the mount point, not what is under it.
-    chown 10001:10001 "$disk"
-    echo "awsign-start: $found action=chown"
+    # The one act as root: the mount point, not what is under it. A refusal
+    # (read-only or root-squashed disk) is reported below, never fatal.
+    chown 10001:10001 "$disk" 2>/dev/null || true
+    if writable; then
+      echo "awsign-start: $found action=chown"
+    else
+      echo "awsign-start: $found action=unwritable: uid 10001 cannot write $disk; hardware enrolment stays paused (/health/enrollment 503)"
+    fi
   fi
   exec $as_service sh -c "$serve"
 fi
