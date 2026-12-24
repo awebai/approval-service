@@ -90,7 +90,10 @@ def kind(path):
     return None, names[-1]
 
 
-@pytest.mark.parametrize("name", sorted(RECORD["files"]))
+# The pins move with every definition change, and test_seams ties each pin to its definition.
+@pytest.mark.parametrize(
+    "name", sorted(set(RECORD["files"]) - {"definition-hashes-v1.json"})
+)
 def test_putting_the_old_values_back_gives_the_original_file(name):
     entry = RECORD["files"][name]
     old = json.loads((ROOT / name).read_text())
