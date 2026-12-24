@@ -112,8 +112,7 @@ Poll and cancel selection bodies carry the requester's original R, so the HTTP
 handler derives the signing descriptor from R even after erasure at decision;
 it must not re-store or log the supplied act. Material/confirm bodies carry the
 original signed intent. These are transport inputs, not positive public status.
-`append_service_answer_vectors.py` appends the answer cases deliberately and
-refuses to overwrite them. The JSON readers check duplicate members before
+The JSON readers check duplicate members before
 map decoding, preserve named refusal codes and preserve a server error's actual
 HTTP status. No service message text supplies authority.
 
