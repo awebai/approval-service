@@ -24,7 +24,10 @@ def setting(name):
     if value is not None and path is not None:
         raise SystemExit(f"Set {name} or {name}_FILE, not both")
     if path is not None:
-        value = Path(path).read_text().removesuffix("\n")
+        try:
+            value = Path(path).read_text().removesuffix("\n")
+        except OSError as exc:
+            raise SystemExit(f"{name}_FILE cannot be read: {exc.strerror}") from exc
     if not value:
         raise SystemExit(f"{name} is required")
     return value

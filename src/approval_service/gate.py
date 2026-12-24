@@ -19,7 +19,10 @@ from .verify import Refused
 from .wire import validate_site
 
 # The configuration name and existing frozen act definition are distinct.
-ACTIONS = {"organisation.human.add": "human.add"}
+ACTIONS = {
+    "organisation.human.add": "human.add",
+    "team.owner_act.sign": "owner_act.sign",
+}
 LEVELS = {"passkey": "passkey_uv", "hardware": "certified_hardware"}
 
 

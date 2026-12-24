@@ -197,3 +197,16 @@ for both creation and later enrollment, at both intent and activation entry
 points, and the challenge/confirmation-byte refusal codes. An activation body's
 schema error is `activation_invalid`; a malformed certificate inside an otherwise
 valid intent is `enrollment_invalid`. No caller may rely on a panic as refusal.
+
+`owner-act-definitions-v1.json` pins approval requests for `owner_act.sign`
+(configuration action `team.owner_act.sign`: the hosted key holder signing one
+`aweb.owner-act/1` for an organisation's owner). Each case is built from an aweb
+`docs/vectors/owner-act-v1.json` case at 63c8ea96 and carries its exact signing
+bytes: `signing_sha256` is their SHA-256 and the facts are the subject's, so
+the approval's challenge commits to that one owner act. The cases pin the
+display words each act renders from its checked fields, and the refusals of
+any member outside the closed schema. `create_owner_act_definition_vectors.py`
+refuses to overwrite the corpus. `tests/test_owner_act_definitions.py` and
+`verify/owner_act_definitions_test.go` consume it. The library checks the
+schema only: the enforcer recomputes `signing_sha256` and every fact from its
+own reads, and checks `team_id` against the organisation, before it asks.

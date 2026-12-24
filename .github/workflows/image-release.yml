@@ -43,6 +43,16 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Refuse to publish a version twice
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          # The first run's record is final: a re-run never moves the tag.
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER}/awsign:${VERSION}"
+          if out=$(docker buildx imagetools inspect "$image" 2>&1); then
+            echo "$image is already published" >&2; exit 1
+          fi
+          grep -qi "not found" <<<"$out" || { echo "cannot tell whether $image exists: $out" >&2; exit 1; }
       - id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
