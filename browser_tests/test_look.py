@@ -5,132 +5,9 @@ contrast ratio in light and dark; each view has one filled button; a request's b
 and its check code, and before the facts kept for checking; nothing on a phone is wider than the phone.
 """
 
-import json
-import socket
-import threading
-import time
-from importlib.resources import files
-from pathlib import Path
-
 import pytest
-import uvicorn
-from playwright.sync_api import sync_playwright
-
-from approval_service.definitions import render_display
-from approval_service.grading import EnrollmentGrading
-from approval_service.http import create_app
-
-VECTORS = Path(__file__).parents[1] / "vectors"
-WIDTHS = (390, 1280)
-
-
-@pytest.fixture(scope="module")
-def origin():
-    app = create_app(
-        None,
-        public=None,
-        origin="https://approval.example.test",
-        rp_id="approval.example.test",
-        grading=EnrollmentGrading("passkey_only", None),
-    )
-    with socket.socket() as reservation:
-        reservation.bind(("127.0.0.1", 0))
-        port = reservation.getsockname()[1]
-    server = uvicorn.Server(
-        uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
-    )
-    thread = threading.Thread(target=server.run, daemon=True)
-    thread.start()
-    deadline = time.monotonic() + 10
-    while not server.started:
-        assert time.monotonic() < deadline, "the service did not start"
-        time.sleep(0.01)
-    try:
-        yield f"http://127.0.0.1:{port}"
-    finally:
-        server.should_exit = True
-        thread.join(10)
-
-
-@pytest.fixture(scope="module")
-def browser():
-    with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(headless=True)
-        try:
-            yield browser
-        finally:
-            browser.close()
-
-
-def owner_item(case_id):
-    case = next(
-        c
-        for c in json.loads((VECTORS / "owner-act-definitions-v1.json").read_text())[
-            "cases"
-        ]
-        if c["id"] == case_id
-    )
-    return {
-        "locator": case_id,
-        "request": case["request"],
-        "digest": "0" * 64,
-        "rendered": render_display(case["request"]),
-    }
-
-
-def fixed_item():
-    case = next(
-        c
-        for c in json.loads((VECTORS / "enforcer-requester-v1.json").read_text())[
-            "cases"
-        ]
-        if c["id"] == "presentation-exact-caller"
-    )
-    return {
-        "locator": "fixed",
-        "request": case["request"],
-        "digest": case["needs_human"]["digest"],
-        "rendered": render_display(case["request"]),
-    }
-
-
-PERSON = "did:aw:2Uq51iFVLnqmgbVY3vLZtMD5PR87"
-# Who asked, as /browser/pending gives it for a team member.
-ASKED = {"alias": "ana", "team": "demo"}
-
-
-def expose(page):
-    """The page's drawing functions are private to its module; expose them, as test_display.py does."""
-    page.add_script_tag(
-        type="module",
-        content=files("approval_service").joinpath("assets/app.mjs").read_text()
-        + "\nwindow.awsign = {display, showFailure, showOutcome, showRequests, showSignedIn, showSignedOut, showRegister, showRegistered, showConfirm, showConfirmed, refresh, run};",
-    )
-    page.wait_for_function("typeof window.awsign === 'object'")
-
-
-def draw(page, script, *args):
-    page.evaluate(
-        f"([a, b, c]) => {{ const p = window.awsign; {script} }}",
-        list(args) + [None] * (3 - len(args)),
-    )
-
-
-def confirmation_item():
-    # A real enrolment confirmation request, as the confirmation options carry it.
-    case = next(
-        c
-        for c in json.loads((VECTORS / "enforcer-requester-v1.json").read_text())[
-            "cases"
-        ]
-        if c["id"] == "creation-is-not-effect"
-    )
-    return {
-        "locator": "confirmation",
-        "request": case["request"],
-        "digest": case["expected_digest"],
-        "rendered": render_display(case["request"]),
-    }
+from drawing import ASKED, OWNER_ACTS, PERSON, REQUESTS, call, context, expose, item
+from page_widths import WIDTHS
 
 
 def views(origin, page):
@@ -139,59 +16,51 @@ def views(origin, page):
     page.evaluate("document.fonts.ready")
     yield "sign in"
     expose(page)
-    draw(page, "p.showFailure(a, b);", "enrollment_not_active", None)
+    call(page, "p.showFailure(args[0], args[1]);", "enrollment_not_active", None)
     yield "refused"
     page.goto(origin + "/")
     expose(page)
-    draw(page, "p.showRegister(a);", "example.com")
+    call(page, "p.showRegister(args[0]);", "example.com")
     yield "enrol"
-    draw(page, "p.showRegistered();")
+    call(page, "p.showRegistered();")
     yield "enrol, key registered"
     page.goto(origin + "/")
     expose(page)
-    draw(
+    call(
         page,
-        "p.showConfirm(a);",
-        confirmation_item(),
+        "p.showConfirm(args[0]);",
+        item(REQUESTS, "creation-is-not-effect"),
     )
     yield "enrolment confirmation"
     page.goto(origin + "/")
     expose(page)
     body = {"person": PERSON, "organisation": "example.com"}
-    draw(
-        page, "p.showSignedIn(a); p.showRequests({...a, requests: []}, () => {});", body
+    call(
+        page,
+        "p.showSignedIn(args[0]); p.showRequests({...args[0], requests: []}, () => {});",
+        body,
     )
     yield "signed in, nothing pending"
-    draw(
+    call(
         page,
-        "p.showOutcome(b, 'approve'); p.showRequests({...a, requests: c}, () => {});",
+        "p.showOutcome(args[1], 'approve'); p.showRequests({...args[0], requests: args[2]}, () => {});",
         body,
-        owner_item("revoke-registration"),
+        item(OWNER_ACTS, "revoke-registration"),
         [
-            {**owner_item("designate-human-reader"), "asked_by": ASKED},
-            owner_item("activate-registration"),
-            owner_item("activate-set-two-installations"),
+            {**item(OWNER_ACTS, "designate-human-reader"), "asked_by": ASKED},
+            item(OWNER_ACTS, "activate-registration"),
+            item(OWNER_ACTS, "activate-set-two-installations"),
         ],
     )
     page.locator("#requests summary").click()
     yield "pending, with check code and technical details open, after an approval"
-    draw(
+    call(
         page,
-        "p.showOutcome(b, 'deny'); p.showRequests({...a, requests: [b]}, () => {});",
+        "p.showOutcome(args[1], 'deny'); p.showRequests({...args[0], requests: [args[1]]}, () => {});",
         body,
-        fixed_item(),
+        item(REQUESTS, "presentation-exact-caller"),
     )
     yield "pending, fixed definition, after a cancel"
-
-
-def context(browser, width, scheme="light"):
-    # The page's CSP refuses the inline module that exposes the renderer; the CSP itself is checked on its own
-    # in test_stylesheet_and_fonts_load_under_the_pages_own_csp.
-    return browser.new_context(
-        viewport={"width": width, "height": 900},
-        color_scheme=scheme,
-        bypass_csp=True,
-    )
 
 
 def test_stylesheet_and_fonts_load_under_the_pages_own_csp(origin, browser):
@@ -411,7 +280,7 @@ def test_keyboard_meets_a_request_in_the_order_it_is_read(origin, browser, width
         for _ in range(6):
             page.keyboard.press("Tab")
             walked.append(page.evaluate("document.activeElement.textContent"))
-        action = owner_item("designate-human-reader")["rendered"]["action"]
+        action = item(OWNER_ACTS, "designate-human-reader")["rendered"]["action"]
         assert walked[:4] == [
             "Your ID",
             action,
