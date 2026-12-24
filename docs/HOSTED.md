@@ -94,17 +94,16 @@ migration. A rollback re-points the image; it does not undo a migration.
 
 ## 4. Settings
 
-Environment values, exactly as `render.yaml` lists them. Set nothing else.
+The environment values are `render.yaml`'s `envVars`, exactly: set nothing
+else. Where each value comes from:
 
-| Setting | Value | From |
-| --- | --- | --- |
-| `AWSIGN_ORIGIN` | `https://<awsign-host>` | the decided address ([section 2](#2-the-address)) |
-| `AWSIGN_RP_ID` | `<awsign-host>` | the decided address |
-| `AWSIGN_DATABASE_URL_FILE` | `/etc/secrets/awsign-database-url` | fixed path |
-| `AWID_REGISTRY_URL` | `https://api.awdid.org` | fixed: the registry the new product's organisations are registered at; read with no credential |
-| `AWSIGN_GRADING` | `hardware` | fixed ([section 6](#6-hardware-grading-and-the-metadata-disk)) |
-| `AWSIGN_MDS_CACHE` | `/var/lib/awsign/mds` | fixed path on the disk |
-| `AWSIGN_TRUSTED_PROXY_IPS` | `10.0.0.0/8` and Cloudflare's published ranges, the list in `render.yaml` | fixed ([section 5](#5-client-addresses-behind-renders-proxy)) |
+| Setting | From |
+| --- | --- |
+| `AWSIGN_ORIGIN`, `AWSIGN_RP_ID` | the decided address ([section 2](#2-the-address)) |
+| `AWSIGN_DATABASE_URL_FILE` | the secret file's fixed path; the file is made in [section 7](#7-order-of-first-deployment) |
+| `AWID_REGISTRY_URL` | the registry the new product's organisations are registered at; read with no credential |
+| `AWSIGN_GRADING`, `AWSIGN_MDS_CACHE` | hardware grading, its cache on the disk ([section 6](#6-hardware-grading-and-the-metadata-disk)) |
+| `AWSIGN_TRUSTED_PROXY_IPS` | Render's balancer range and Cloudflare's published ranges ([section 5](#5-client-addresses-behind-renders-proxy)) |
 
 Leave unset, so their defaults stand: `AWSIGN_DATABASE_SCHEMA` (`awsign`),
 `AWSIGN_DATABASE_POOL_MAX` (10), `AWSIGN_REQUESTS_PER_IP_PER_MINUTE` (600 per
@@ -162,12 +161,8 @@ when its attestation verifies against the FIDO metadata the service has
 loaded; a key without attestation is graded as a passkey. The metadata pin is
 the file packaged in the image (`src/approval_service/data/mds-pin-v1.json`
 at the release's commit). The artifacts it names are cached on the Render disk
-`awsign-metadata` at `/var/lib/awsign`:
-
-| Setting | Value |
-| --- | --- |
-| `AWSIGN_GRADING` | `hardware` |
-| `AWSIGN_MDS_CACHE` | `/var/lib/awsign/mds`: directory 0700, files 0600, created by the service |
+`awsign-metadata` at `/var/lib/awsign`, in the `AWSIGN_MDS_CACHE` directory
+`render.yaml` names (directory 0700, files 0600, created by the service).
 
 `AWSIGN_MDS_MANIFEST` is not set: without it the service uses the packaged
 pin. Without `AWSIGN_MDS_CACHE` the cache falls back to the home directory,

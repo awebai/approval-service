@@ -57,7 +57,13 @@ class RateWindow:
             self.rows.popitem(last=False)
 
 
-def create_app(store, *, public, origin, rp_id, grading, requests_per_ip=600):
+# Requests one client address may make per minute, unless configured.
+REQUESTS_PER_IP = 600
+
+
+def create_app(
+    store, *, public, origin, rp_id, grading, requests_per_ip=REQUESTS_PER_IP
+):
     validate_site(origin, rp_id)
     if type(requests_per_ip) is not int or requests_per_ip < 1:
         raise ValueError("requests_per_ip_invalid")
