@@ -25,6 +25,19 @@ ENFORCER = json.loads(
 ROOT_AGENT = json.loads(
     (Path(__file__).parents[1] / "vectors/root-agent-v1.json").read_text()
 )["cases"]
+# human.enrollment.replace is pinned only as signed request bytes, inside a transition receipt.
+REPLACE = [
+    {
+        "id": c["id"],
+        "request": parse(
+            decode(c["activation"]["transition_receipt"]["request_bytes"])
+        ),
+    }
+    for c in json.loads(
+        (Path(__file__).parents[1] / "vectors/enrollment-lifecycle-v1.json").read_text()
+    )["cases"]
+    if c["id"] == "lifecycle-unbroken"
+]
 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda c: c["id"])
@@ -207,10 +220,17 @@ def test_a_set_reads_its_count_and_installations_from_the_checked_act():
     [
         (ENFORCER, "presentation-exact-caller", False),
         (ROOT_AGENT, "holder-issue-two-teams", False),
+        (REPLACE, "lifecycle-unbroken", False),
         (ENFORCER, "creation-is-not-effect", True),
         (CASES, "designate-human-reader", True),
     ],
-    ids=["human.add", "agent.root.authorize", "enrollment.confirm", "owner_act.sign"],
+    ids=[
+        "human.add",
+        "agent.root.authorize",
+        "human.enrollment.replace",
+        "enrollment.confirm",
+        "owner_act.sign",
+    ],
 )
 def test_every_definition_renders_one_shape(cases, case_id, worded):
     """The page reads one shape. A definition whose words wait for a decision gives its

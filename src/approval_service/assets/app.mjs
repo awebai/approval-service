@@ -63,8 +63,9 @@ function display(item) {
     const note = document.createElement('p'); note.textContent = r.check_code.note;
     code.append(label, value, note); box.append(code);
   }
-  // Who asks, only when the service verified it: a team member's alias and team.
-  if (item.asked_by) {
+  // Who asks, only when the service verified it: a team member's alias and team. A
+  // technical-on-purpose request keeps its record as it was, without this line.
+  if (worded && item.asked_by) {
     const asked = document.createElement('p'); asked.className = 'asked';
     asked.textContent = WORDS.askedBy(item.asked_by); box.append(asked);
   }
