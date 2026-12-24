@@ -2644,8 +2644,8 @@
             "from": "act.target.holder_address"
           }
         },
-        "heading": "Let {holder} decide which apps {organization} uses?",
-        "consequence": "{holder} will approve what apps may do in every team of {organization}, instead of you. Only {holder} can hand this on again.",
+        "heading": "Let {holder} approve what apps may do in {organization}?",
+        "consequence": "{holder} will approve what apps may do in every team of {organization}. You will no longer be able to. {holder} can hand this on to someone else.",
         "action": "Hand it to {holder}",
         "fields": [
           "organization",

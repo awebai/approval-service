@@ -177,8 +177,8 @@ cases.append(
         ),
         "accept": True,
         "display": {
-            "heading": "Let example.com/ben decide which apps example.com uses?",
-            "consequence": "example.com/ben will approve what apps may do in every team of example.com, instead of you. Only example.com/ben can hand this on again.",
+            "heading": "Let example.com/ben approve what apps may do in example.com?",
+            "consequence": "example.com/ben will approve what apps may do in every team of example.com. You will no longer be able to. example.com/ben can hand this on to someone else.",
             "action": "Hand it to example.com/ben",
         },
     }
