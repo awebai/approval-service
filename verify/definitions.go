@@ -105,5 +105,20 @@ func CheckDefinition(request map[string]any) error {
 			}
 		}
 	}
+	if id == "owner_act.sign" {
+		team := text(object(object(request, "act"), "target"), "team_id")
+		domain, name, err := awid.ParseTeamID(team)
+		if err != nil || awid.BuildTeamID(domain, name) != team {
+			return refuse("definition_invalid")
+		}
+		if domain != text(request, "organisation") {
+			return refuse("team_organisation_mismatch")
+		}
+	}
+	if id == "apps_govern.assign" {
+		if text(object(object(request, "act"), "target"), "organisation") != text(request, "organisation") {
+			return refuse("target_organisation_mismatch")
+		}
+	}
 	return nil
 }

@@ -271,6 +271,18 @@ refused(
     lambda r: target(r).update(holder_did_aw=REQUESTER["key"]),
 )
 refused(
+    "team-of-another-organisation",
+    "activate-registration",
+    lambda r: target(r).update(team_id="backend:other.example"),
+    "team_organisation_mismatch",
+)
+refused(
+    "assignment-names-another-organisation",
+    "apps-govern-assign",
+    lambda r: target(r).update(organisation="other.example"),
+    "target_organisation_mismatch",
+)
+refused(
     "definition-hash-mismatch",
     "activate-registration",
     lambda r: r["definition"].update(sha256="0" * 64),

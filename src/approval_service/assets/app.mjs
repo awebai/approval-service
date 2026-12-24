@@ -48,7 +48,7 @@ function rendered(item) {
     code.append(label, value, note); box.append(code);
   }
   const facts = document.createElement('dl');
-  for (const field of [...r.fields, {label: 'Reference', value: r.reference}]) {
+  for (const field of r.fields) {
     const term = document.createElement('dt'); term.textContent = field.label;
     const detail = document.createElement('dd'); detail.textContent = field.value;
     facts.append(term, detail);
@@ -56,6 +56,7 @@ function rendered(item) {
   box.append(facts);
   const details = document.createElement('details');
   const summary = document.createElement('summary'); summary.textContent = 'Technical details'; details.append(summary);
+  show('Reference', r.reference, details);
   show('Requester', item.request.requester, details);
   show('Enforcer', item.request.enforcer.audience, details);
   for (const field of r.technical_fields.filter(f => f !== 'organisation')) {
