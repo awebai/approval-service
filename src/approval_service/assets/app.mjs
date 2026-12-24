@@ -28,6 +28,10 @@ async function get(options) {
   if (publicKey.allowCredentials) publicKey.allowCredentials = publicKey.allowCredentials.map(c => ({...c, id: bytes(c.id)}));
   return navigator.credentials.get({publicKey});
 }
+// Where a request's buttons go: after what it does, before the values kept for checking.
+function actions() {
+  const group = document.createElement('div'); group.className = 'actions'; return group;
+}
 function show(label, value, parent) {
   const title = document.createElement('p'); title.textContent = label; parent.append(title);
   const content = document.createElement('pre'); content.textContent = typeof value === 'string' ? value : JSON.stringify(value, null, 2); parent.append(content);
@@ -47,6 +51,7 @@ function rendered(item) {
     const note = document.createElement('p'); note.textContent = r.check_code.note;
     code.append(label, value, note); box.append(code);
   }
+  box.append(actions());
   const facts = document.createElement('dl');
   for (const field of r.fields) {
     const term = document.createElement('dt'); term.textContent = field.label;
@@ -74,6 +79,7 @@ function display(item) {
   const heading = document.createElement('h2'); heading.textContent = item.display.heading; box.append(heading);
   show('What this approves', item.display.consequence, box);
   show('Requester', item.request.requester, box);
+  box.append(actions());
   show('Enforcer', item.request.enforcer.audience, box);
   show('Organisation', item.request.organisation, box);
   for (const field of item.display.technical_fields.filter(f => f !== 'organisation')) {
@@ -105,7 +111,7 @@ async function refresh() {
         }
         await refresh();
       });
-      box.append(button);
+      box.querySelector('.actions').append(button);
     }
     list.append(box);
   }

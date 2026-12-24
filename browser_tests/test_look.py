@@ -104,7 +104,8 @@ APPEND = """items => {
     const box = window.renderApprovalForTest(item);
     const words = item.rendered?.action ? [item.rendered.action, 'Cancel'] : ['Approve', 'Deny'];
     for (const text of words) {
-      const button = document.createElement('button'); button.textContent = text; box.append(button);
+      const button = document.createElement('button'); button.textContent = text;
+      box.querySelector('.actions').append(button);
     }
     list.append(box);
   }
@@ -112,15 +113,15 @@ APPEND = """items => {
 }"""
 
 
-def views(origin, page):
-    """Each state of the page, as the real module leaves it; yields its name once it is on the page."""
-    page.goto(origin + "/")
-    page.evaluate("document.fonts.ready")
-    yield "sign in"
-    page.goto(origin + "/enroll#an-enrolment")
-    page.evaluate("document.fonts.ready")
-    yield "enrol"
-    page.goto(origin + "/")
+# The enrolment confirmation as the Confirm button's handler shows it: the request, then its button.
+CONFIRMATION = """item => {
+  const list = document.querySelector('#requests');
+  list.replaceChildren(window.renderApprovalForTest(item));
+  const button = document.createElement('button'); button.textContent = 'Confirm with your key'; list.append(button);
+}"""
+
+
+def expose(page):
     # The renderer is private to the module; expose it, as test_display.py does, and change nothing else.
     page.add_script_tag(
         type="module",
@@ -128,6 +129,29 @@ def views(origin, page):
         + "\nwindow.renderApprovalForTest = display;",
     )
     page.wait_for_function("typeof window.renderApprovalForTest === 'function'")
+
+
+def views(origin, page):
+    """Each state of the page, as the real module leaves it; yields its name once it is on the page."""
+    page.goto(origin + "/")
+    page.evaluate("document.fonts.ready")
+    yield "sign in"
+    page.evaluate(
+        "document.querySelector('#status').textContent = 'enrollment_previous_unavailable'"
+    )
+    yield "refused"
+    page.goto(origin + "/enroll#an-enrolment")
+    page.evaluate("document.fonts.ready")
+    yield "enrol"
+    expose(page)
+    item = fixed_item()
+    item["display"] = definition("enrollment.confirm")["display"]
+    page.evaluate(CONFIRMATION, item)
+    yield "enrolment confirmation"
+    page.goto(origin + "/")
+    expose(page)
+    page.evaluate(APPEND, [])
+    yield "signed in, nothing pending, as after approving or cancelling"
     page.evaluate(APPEND, [owner_item("designate-human-reader")])
     page.locator("#requests summary").click()
     yield "pending, with check code and technical details open"
@@ -157,14 +181,34 @@ def test_stylesheet_and_fonts_load_under_the_pages_own_csp(origin, browser):
             "document.addEventListener('securitypolicyviolation', e => "
             "(window.violations ??= []).push(e.violatedDirective + ' ' + e.blockedURI))"
         )
+        loaded = []
+        page.on(
+            "response",
+            lambda r: (
+                loaded.append((r.url.rsplit("/", 1)[1], r.status))
+                if r.url.endswith(".woff2")
+                else None
+            ),
+        )
         for path in ("/", "/enroll#an-enrolment"):
             response = page.goto(origin + path)
             csp = response.headers["content-security-policy"]
             assert "style-src 'self'" in csp and "font-src 'self'" in csp
             assert "default-src 'none'" in csp
-            page.evaluate("document.fonts.ready")
+            # Ask Chromium for both faces, as the page uses them; a face whose URL is wrong or refused errors here.
+            faces = page.evaluate(
+                """async () => {
+                  await document.fonts.load('600 15px Inter');
+                  await document.fonts.load('15px "JetBrains Mono"');
+                  await document.fonts.ready;
+                  return [...document.fonts].map(f => [f.family, f.status]);
+                }"""
+            )
+            assert sorted((f.strip('"'), status) for f, status in faces) == [
+                ("Inter", "loaded"),
+                ("JetBrains Mono", "loaded"),
+            ]
             assert page.evaluate("window.violations ?? []") == []
-            assert page.evaluate("document.fonts.check('600 15px Inter')")
             assert page.evaluate(
                 "getComputedStyle(document.body).fontFamily"
             ).startswith("Inter")
@@ -174,6 +218,10 @@ def test_stylesheet_and_fonts_load_under_the_pages_own_csp(origin, browser):
                 )
                 == "48px"
             )
+        assert ("inter.woff2", 200) in loaded and (
+            "jetbrains-mono.woff2",
+            200,
+        ) in loaded
         css = page.request.get(origin + "/assets/awsign.css")
         assert css.headers["content-type"].startswith("text/css")
         for font in ("inter.woff2", "jetbrains-mono.woff2"):
@@ -253,10 +301,10 @@ def test_one_filled_button_per_view_and_per_request(origin, browser, width):
                 FILLED,
                 [
                     page.locator("main").element_handle(),
-                    ":scope > button, #enrollment button",
+                    ":scope > button, #enrollment button, #requests > button",
                 ],
             )
-            for article in page.locator("#requests article").all():
+            for article in page.locator("#requests article:has(button)").all():
                 buttons = article.locator("button")
                 assert page.evaluate(FILLED, [article.element_handle(), "button"]) == [
                     buttons.first.text_content()
@@ -264,6 +312,7 @@ def test_one_filled_button_per_view_and_per_request(origin, browser, width):
         assert filled["sign in"] == ["Sign in with an approval key"]
         assert filled["enrol"] == ["Register a key"]
         assert filled["pending, fixed definition"] == []
+        assert filled["enrolment confirmation"] == ["Confirm with your key"]
     finally:
         ctx.close()
 
@@ -325,5 +374,29 @@ def test_nothing_is_wider_than_a_phone(origin, browser):
                   .map(e => parseFloat(getComputedStyle(e).fontSize)))"""
             )
             assert smallest >= 15, view
+    finally:
+        ctx.close()
+
+
+@pytest.mark.parametrize("width", WIDTHS)
+def test_keyboard_meets_a_request_in_the_order_it_is_read(origin, browser, width):
+    ctx = context(browser, width)
+    page = ctx.new_page()
+    try:
+        for view in views(origin, page):
+            if view.startswith("pending, with check code"):
+                break
+        page.locator("main > h1").click()
+        walked = []
+        for _ in range(6):
+            page.keyboard.press("Tab")
+            walked.append(page.evaluate("document.activeElement.textContent"))
+        action = owner_item("designate-human-reader")["rendered"]["action"]
+        assert walked[:4] == [
+            "Sign in with an approval key",
+            action,
+            "Cancel",
+            "Technical details",
+        ]
     finally:
         ctx.close()

@@ -204,7 +204,7 @@ button:hover {
 #login,
 #register,
 #requests > button,
-#requests article > button:first-of-type {
+#requests .actions > button:first-child {
   border-color: var(--primary);
   background: var(--primary);
   color: var(--primary-foreground);
@@ -213,7 +213,7 @@ button:hover {
 #login:hover,
 #register:hover,
 #requests > button:hover,
-#requests article > button:first-of-type:hover {
+#requests .actions > button:first-child:hover {
   background: color-mix(in oklab, var(--primary) 88%, var(--canvas));
 }
 
@@ -245,14 +245,7 @@ main:has(#requests > button) #register:hover {
 }
 
 /* 5. A request: the question, what it does, the check code, the two buttons; then the facts and the technical
-   values, which are for checking, not for reading first. The renderer appends the buttons last, so the grid
-   places them by order. */
-
-#requests article {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-}
+   values, which are for checking, not for reading first. */
 
 /* One section's space between two requests, with the hairline in the middle of it. */
 #requests article + article {
@@ -261,27 +254,12 @@ main:has(#requests > button) #register:hover {
   border-top: 1px solid var(--border-hairline);
 }
 
-#requests article > button {
-  order: 1;
-}
-
-#requests article > button:last-of-type {
+#requests .actions {
   margin-bottom: 2rem;
 }
 
-#requests article > dl,
-#requests article > details {
-  order: 2;
-}
-
-@media (min-width: 768px) {
-  #requests article {
-    grid-template-columns: auto auto minmax(0, 1fr);
-  }
-
-  #requests article > :not(button) {
-    grid-column: 1 / -1;
-  }
+#requests .actions:empty {
+  display: none;
 }
 
 /* What it does, in the person's words. */
@@ -381,16 +359,6 @@ main:has(#requests > button) #register:hover {
 
 /* A request shown by a fixed definition carries each value as a name and a block. What it approves and who asks
    come first, then the buttons, then the rest. */
-#requests article:has(> pre) > p,
-#requests article:has(> pre) > pre {
-  order: 2;
-}
-
-#requests article:has(> pre) > p:nth-of-type(-n + 2),
-#requests article:has(> pre) > pre:nth-of-type(-n + 2) {
-  order: 0;
-}
-
 #requests article:has(> pre) > p {
   max-width: none;
   margin: 0.75rem 0 0.125rem;
