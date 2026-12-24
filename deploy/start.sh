@@ -26,7 +26,9 @@ if [ "$uid" -eq 0 ]; then
       echo "awsign-start: $found action=unwritable: uid 10001 cannot write $disk; hardware enrolment stays paused (/health/enrollment 503)"
     fi
   fi
-  exec $as_service sh -c "$serve"
+  # setpriv keeps root's environment: give the service its own home, whatever
+  # the platform set, so nothing falls back to root's.
+  HOME=/home/awsign exec $as_service sh -c "$serve"
 fi
 if test -w "$disk" && test -x "$disk"; then
   echo "awsign-start: $found action=none"
