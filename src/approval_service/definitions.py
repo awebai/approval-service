@@ -60,6 +60,19 @@ def check_definition(request):
                     raise ValueError("noncanonical team ID")
                 if domain != request["organisation"]:
                     raise Refused("root_team_organisation_mismatch")
+        if value["id"] == "owner_act.sign":
+            # The words name the team "at" the organisation that gates the act.
+            team = request["act"]["target"]["team_id"]
+            domain, name = parse_team_id(team)
+            if build_team_id(domain, name) != team:
+                raise ValueError("noncanonical team ID")
+            if domain != request["organisation"]:
+                raise Refused("team_organisation_mismatch")
+        if (
+            value["id"] == "apps_govern.assign"
+            and request["act"]["target"]["organisation"] != request["organisation"]
+        ):
+            raise Refused("target_organisation_mismatch")
         return value
     except Refused:
         raise

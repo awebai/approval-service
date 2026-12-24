@@ -966,6 +966,95 @@
       "expected_error": "definition_invalid"
     },
     {
+      "id": "team-of-another-organisation",
+      "request": {
+        "version": 1,
+        "purpose": "act_approval",
+        "organisation": "example.com",
+        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+        "requester": {
+          "kind": "identity",
+          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
+        },
+        "enforcer": {
+          "audience": "https://app.aweb.example"
+        },
+        "definition": {
+          "id": "owner_act.sign",
+          "version": 1,
+          "sha256": "c7946ce41ecd93d0f54464a9f3fc326db548fd7b416addeec0274c6770cc37dc"
+        },
+        "act": {
+          "operation": "owner_act.sign",
+          "target": {
+            "team_id": "backend:other.example",
+            "act": "hook-binding.activate",
+            "aud": "https://aweb.example.com",
+            "signing_sha256": "874f17d60f51479b7feb58309c7e782b94844a2ee700873142d79f56f5fa02bb",
+            "app_id": "logs",
+            "origin": "https://logs.example.com",
+            "facts": {
+              "binding_id": "6f9619ff-8b86-4011-b42d-00c04fc964ff",
+              "hook": "post-secret-use-hook",
+              "kind": "registration",
+              "catalog_id": "aweb.hooks",
+              "catalog_version": 1,
+              "digest": "sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+            }
+          },
+          "expected_revision": 3
+        },
+        "not_before": 1792497600,
+        "deadline": 1792497900,
+        "nonce": {
+          "kid": "k1",
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "accept": false,
+      "expected_error": "team_organisation_mismatch"
+    },
+    {
+      "id": "assignment-names-another-organisation",
+      "request": {
+        "version": 1,
+        "purpose": "act_approval",
+        "organisation": "example.com",
+        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+        "requester": {
+          "kind": "identity",
+          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
+        },
+        "enforcer": {
+          "audience": "https://app.aweb.example"
+        },
+        "definition": {
+          "id": "apps_govern.assign",
+          "version": 1,
+          "sha256": "508226ceb0897640230390356ce2f069581ac31007986902a6ff1ecba72d6d46"
+        },
+        "act": {
+          "operation": "apps_govern.assign",
+          "target": {
+            "organisation": "other.example",
+            "holder_did_aw": "did:aw:3Ag5Mr9n4WZc1oLd6SkUt8Je",
+            "holder_address": "example.com/ben"
+          },
+          "expected_revision": 3
+        },
+        "not_before": 1792497600,
+        "deadline": 1792497900,
+        "nonce": {
+          "kid": "k1",
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "accept": false,
+      "expected_error": "target_organisation_mismatch"
+    },
+    {
       "id": "definition-hash-mismatch",
       "request": {
         "version": 1,
