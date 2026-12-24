@@ -20,11 +20,12 @@ import json
 import os
 import secrets
 import socket
+import ssl
 import subprocess
 import sys
 import time
 import traceback
-from contextlib import AsyncExitStack, asynccontextmanager
+from contextlib import AsyncExitStack
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -34,29 +35,18 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
 
 import httpx
-import uvicorn
 import yaml
-from awid.db_config import build_database_config
 from awid.did import (
     did_from_public_key,
     generate_keypair,
     stable_id_from_did_key,
 )
 from awid.id_certificates import id_certificate_id
-from awid.registry import RegistryClient
-from awid_service.db import AwidDatabaseInfra
-from awid_service.main import create_app as create_registry
-from cryptography import x509
-from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import (
     Ed25519PrivateKey,
 )
-from cryptography.x509.oid import NameOID
-from nacl.signing import SigningKey
-from pgdbm import AsyncDatabaseManager
 from playwright.async_api import async_playwright
-from redis.asyncio import Redis
 
 from approval_service.answers import assemble_receipt, read_answer
 from approval_service.canonical import canonical
@@ -64,15 +54,17 @@ from approval_service.definitions import definition_ref
 from approval_service.encoding import decode, encode
 from approval_service.metadata_cache import default_manifest
 from approval_service.registration import check_registration
-from approval_service.seams import commitment, http_authorization
 from approval_service.trust import read_trust
 from approval_service.verify import verify_for_effect
-from approval_service.wire import SCHEMA, domain
-from integration.real_stack import dns_zone
+from approval_service.wire import domain
+from integration.real_stack import registry_stack, tls_files
 from integration.test_enrollment import confirmation_request, sign_binding
 from integration.test_signed_journey import (
     certificate_for,
     commit_identity,
+    exchange,
+    signed_evidence,
+    signed_intent,
 )
 
 IMAGES = {
@@ -179,49 +171,14 @@ async def wait_for(check, what):
 
 
 def tls_material(directory):
-    """A private CA and a localhost leaf, so Chromium sees a valid certificate."""
-    now = datetime.now(UTC)
-    ca_key = ec.generate_private_key(ec.SECP256R1())
-    ca_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "awsign smoke CA")])
-    ca = (
-        x509.CertificateBuilder()
-        .subject_name(ca_name)
-        .issuer_name(ca_name)
-        .public_key(ca_key.public_key())
-        .serial_number(x509.random_serial_number())
-        .not_valid_before(now)
-        .not_valid_after(now.replace(year=now.year + 1))
-        .add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True)
-        .sign(ca_key, hashes.SHA256())
-    )
-    key = ec.generate_private_key(ec.SECP256R1())
-    leaf = (
-        x509.CertificateBuilder()
-        .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "localhost")]))
-        .issuer_name(ca_name)
-        .public_key(key.public_key())
-        .serial_number(x509.random_serial_number())
-        .not_valid_before(now)
-        .not_valid_after(now.replace(year=now.year + 1))
-        .add_extension(
-            x509.SubjectAlternativeName([x509.DNSName("localhost")]), critical=False
-        )
-        .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
-        .sign(ca_key, hashes.SHA256())
-    )
+    """The integration tests' private root and localhost leaf, for the proxy.
+
+    Returns the root as PEM, for the harness's client, and the leaf's SPKI
+    hash, for Chromium.
+    """
     directory.mkdir(mode=0o755)
-    (directory / "cert.pem").write_bytes(
-        leaf.public_bytes(serialization.Encoding.PEM)
-        + ca.public_bytes(serialization.Encoding.PEM)
-    )
-    (directory / "key.pem").write_bytes(
-        key.private_bytes(
-            serialization.Encoding.PEM,
-            serialization.PrivateFormat.PKCS8,
-            serialization.NoEncryption(),
-        )
-    )
-    (directory / "key.pem").chmod(0o644)  # nginx reads it as its own user
+    _certfile, keyfile, root, leaf = tls_files(directory)
+    keyfile.chmod(0o644)  # nginx reads it as its own user
     spki = base64.b64encode(
         hashlib.sha256(
             leaf.public_key().public_bytes(
@@ -230,7 +187,7 @@ def tls_material(directory):
             )
         ).digest()
     ).decode()
-    return ca.public_bytes(serialization.Encoding.PEM).decode(), spki
+    return root, spki
 
 
 NGINX = """events {}
@@ -238,8 +195,8 @@ http {
   access_log off;
   server {
     listen 8443 ssl;
-    ssl_certificate /etc/nginx/tls/cert.pem;
-    ssl_certificate_key /etc/nginx/tls/key.pem;
+    ssl_certificate /etc/nginx/tls/tls-cert.pem;
+    ssl_certificate_key /etc/nginx/tls/tls-key.pem;
     resolver 127.0.0.11 valid=5s;
     location / {
       set $upstream http://awsign:%s;
@@ -268,91 +225,18 @@ def descriptor_settings(origin, rp_id, registry_url):
     return env, service
 
 
-@asynccontextmanager
-async def registry(bind, dsn, redis_url, controllers, directory):
-    """A real AWID registry, reachable by the awsign container at the gateway."""
-    pool = await AsyncDatabaseManager.create_shared_pool(
-        build_database_config(
-            connection_string=dsn, min_connections=1, max_connections=5
-        )
-    )
-    infra = AwidDatabaseInfra(schema="awid_smoke")
-    redis = Redis.from_url(redis_url, decode_responses=True)
-    sock = socket.socket()
-    sock.bind((bind, 0))
-    sock.listen()
-    origin = f"http://{bind}:{sock.getsockname()[1]}"
-    await infra.initialize(shared_pool=pool)
-    app = create_registry(db_infra=infra, redis=redis)
-    app.state.awid_public_origins = (origin,)
-    server = uvicorn.Server(
-        uvicorn.Config(app, log_level="warning", access_log=False, lifespan="on")
-    )
-    task = asyncio.create_task(server.serve(sockets=[sock]))
-    try:
-        async with dns_zone(directory / "dns", controllers):
-            await wait_for(lambda: asyncio.sleep(0, server.started), "registry")
-            client = RegistryClient(registry_url=origin)
-            for name, (private, public) in controllers.items():
-                await client.register_namespace(
-                    name, did_from_public_key(public), private
-                )
-            yield origin, client
-    finally:
-        server.should_exit = True
-        await asyncio.wait_for(task, 10)
-        await redis.aclose()
-        await infra.close()
-        await pool.close()
-
-
 class Signed:
     """The signed requester API, as an issuer or requester calls it."""
 
     def __init__(self, client, origin):
         self.client, self.origin = client, origin
 
-    async def __call__(self, purpose, body, seed, descriptor, *, status=200):
-        raw = canonical(body)
-        auth = http_authorization(
-            raw,
-            seed=seed,
-            requester=descriptor,
-            origin=self.origin,
-            purpose=purpose,
-            issued_at=int(time.time()),
+    async def __call__(self, purpose, body, seed, descriptor):
+        response = await exchange(
+            self.client, purpose, body, seed, descriptor, origin=self.origin
         )
-        response = await self.client.post(
-            SCHEMA["x-http"]["routes"][purpose],
-            content=raw,
-            headers={"Authorization": auth, "Content-Type": "application/json"},
-        )
-        assert response.status_code == status, (purpose, response.text)
+        assert response.status_code == 200, (purpose, response.text)
         return response.json()
-
-
-def intent_for(certificate, identity_key, seed, origin, rp_id):
-    org = certificate["certificate"]["domain"]
-    body = {
-        "version": 1,
-        "purpose": "enroll_person",
-        "organisation": org,
-        "person": certificate["certificate"]["id"],
-        "pending_certificate": certificate,
-        "identity_key": identity_key,
-        "requester": {
-            "kind": "namespace_controller",
-            "namespace": org,
-            "key": certificate["certificate"]["issuer_key"],
-        },
-        "origin": origin,
-        "rp_id": rp_id,
-        "challenge": encode(secrets.token_bytes(32)),
-        "not_before": int(time.time()) - 1,
-        "deadline": int(time.time()) + 900,
-    }
-    signature = SigningKey(seed).sign(domain("enrollment_intent") + canonical(body))
-    return {"intent": body, "signature": encode(signature.signature)}
 
 
 # The widths every state is pictured at: a phone and a desk.
@@ -496,20 +380,21 @@ async def journey(stack: AsyncExitStack):
     origin_port = free_port()
     origin = f"https://localhost:{origin_port}"
     rp_id = "localhost"
-    registry_origin, registry_client = await stack.enter_async_context(
-        registry(
-            internal_gateway,
-            dsn,
-            f"redis://127.0.0.1:{redis_port}/0",
-            {organisation: (root_seed, root_public)},
+    # A real AWID registry, reachable by the awsign container at the gateway.
+    registry_client = await stack.enter_async_context(
+        registry_stack(
             work,
+            {organisation: (root_seed, root_public)},
+            bind=internal_gateway,
+            dsn=dsn,
+            redis_url=f"redis://127.0.0.1:{redis_port}/0",
         )
     )
-    env, service = descriptor_settings(origin, rp_id, registry_origin)
+    env, service = descriptor_settings(origin, rp_id, registry_client.registry_url)
     (ARTIFACTS / "settings.json").write_text(
         json.dumps(
             {
-                "render_yaml": {k: v for k, v in env.items()},
+                "render_yaml": env,
                 "health_check_path": service["healthCheckPath"],
             },
             indent=2,
@@ -583,7 +468,7 @@ async def journey(stack: AsyncExitStack):
     )
     docker("network", "connect", f"{RUN}-internal", f"{RUN}-proxy")
 
-    tls_context = __import__("ssl").create_default_context(cadata=ca_pem)
+    tls_context = ssl.create_default_context(cadata=ca_pem)
     client = await stack.enter_async_context(
         httpx.AsyncClient(
             base_url=origin, verify=tls_context, trust_env=False, timeout=30
@@ -726,7 +611,14 @@ async def journey(stack: AsyncExitStack):
     await failure_after(page)
     await screens.keep("refused-unknown-enrolment-link")
 
-    intent = intent_for(certificate, person_key, root_seed, origin, rp_id)
+    intent = signed_intent(
+        certificate,
+        person_key,
+        root_seed,
+        origin=origin,
+        rp_id=rp_id,
+        deadline=int(time.time()) + 900,
+    )
     started = await signed(
         "enrollment_start",
         {"version": 1, "intent": intent, "admission": empty},
@@ -821,31 +713,6 @@ async def journey(stack: AsyncExitStack):
     await screens.keep("refused-sign-in-before-activation")
 
     await commit_identity(registry_client, certificate, person_seed)
-    evidence = {
-        "version": 1,
-        "kind": "human",
-        "organisation": organisation,
-        "subject": {
-            "id": person,
-            "certificate": id_certificate_id(certificate["certificate"]),
-            "key": person_key,
-        },
-        "issuer": binding["binding"]["issuer"],
-        "binding_commitment": commitment("binding_commitment", binding),
-        "creation": {
-            "credential": entry["id"],
-            "grade": entry["grade"],
-            "receipt_commitment": commitment("receipt_commitment", creation),
-        },
-    }
-    signed_evidence = {
-        "evidence": evidence,
-        "signature": encode(
-            SigningKey(root_seed)
-            .sign(domain("identity_evidence") + canonical(evidence))
-            .signature
-        ),
-    }
     answer = await signed(
         "enrollment_activate",
         {
@@ -853,7 +720,9 @@ async def journey(stack: AsyncExitStack):
             "intent": intent,
             "binding": binding,
             "creation_receipt": creation,
-            "evidence": signed_evidence,
+            "evidence": signed_evidence(
+                certificate, person_key, binding, entry, creation, root_seed
+            ),
             "id_chain": [certificate],
         },
         root_seed,
