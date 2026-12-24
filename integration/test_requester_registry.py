@@ -33,15 +33,15 @@ from approval_service.verify import Refused
 
 
 @asynccontextmanager
-async def listener(app, *, config=None, registry_public_origin=False):
+async def listener(app, *, config=None, registry_public_origin=False, bind="127.0.0.1"):
     sock = socket.socket()
-    sock.bind(("127.0.0.1", 0))
+    sock.bind((bind, 0))
     sock.listen()
     server = uvicorn.Server(
         config
         or uvicorn.Config(app, log_level="warning", access_log=False, lifespan="on")
     )
-    host = "localhost" if server.config.is_ssl else "127.0.0.1"
+    host = "localhost" if server.config.is_ssl else bind
     scheme = "https" if server.config.is_ssl else "http"
     origin = f"{scheme}://{host}:{sock.getsockname()[1]}"
     if registry_public_origin:

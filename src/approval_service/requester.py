@@ -18,11 +18,11 @@ from awid.team_certificate import (
     decode_team_certificate,
     verify_team_certificate_signature,
 )
-from awid.team_ids import build_team_id, parse_team_id
+from awid.team_ids import parse_team_id
 from jsonschema import ValidationError
 
 from .canonical import canonical
-from .verify import Refused
+from .verify import Refused, check_team_id
 from .wire import validate
 
 
@@ -136,9 +136,12 @@ def admit_team_member(
         ):
             raise Refused("requester_status_unavailable")
         team_id = descriptor["team_id"]
-        domain, name = parse_team_id(team_id)
-        if build_team_id(domain, name) != team_id or domain != organisation:
-            raise Refused("requester_namespace_mismatch")
+        check_team_id(
+            team_id,
+            organisation,
+            noncanonical="requester_namespace_mismatch",
+            other_organisation="requester_namespace_mismatch",
+        )
         if (observation.team_id, observation.certificate_id) != (
             team_id,
             descriptor["certificate_id"],
@@ -208,12 +211,12 @@ def prepare_team_member(descriptor, *, organisation, certificate_header, team_ke
         validate("requester", descriptor)
         if descriptor["kind"] != "team_member":
             raise Refused("requester_kind_invalid")
-        domain, name = parse_team_id(descriptor["team_id"])
-        if (
-            domain != organisation
-            or build_team_id(domain, name) != descriptor["team_id"]
-        ):
-            raise Refused("requester_namespace_mismatch")
+        domain, name = check_team_id(
+            descriptor["team_id"],
+            organisation,
+            noncanonical="requester_namespace_mismatch",
+            other_organisation="requester_namespace_mismatch",
+        )
         certificate = decode_team_certificate(certificate_header)
         if type(certificate.get("version")) is not int or certificate["version"] != 1:
             raise Refused("requester_certificate_invalid")
