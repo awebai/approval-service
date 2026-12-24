@@ -101,17 +101,21 @@ def render_display(request):
         entry = display
         if "acts" in display:
             entry = display["acts"][request["act"]["target"]["act"]]
-        values = {name: _value(spec, request) for name, spec in display["values"].items()}
+        specs = display["values"]
+
+        def value(name):
+            # Only the names this act's words use: facts differ between acts.
+            return _value(specs[name], request)
 
         def fill(template):
-            return _PLACEHOLDER.sub(lambda m: values[m.group(1)], template)
+            return _PLACEHOLDER.sub(lambda m: value(m.group(1)), template)
 
         rendered = {
             "heading": fill(entry["heading"]),
             "consequence": fill(entry["consequence"]),
             "action": fill(entry["action"]),
             "fields": [
-                {"label": display["values"][name]["label"], "value": values[name]}
+                {"label": specs[name]["label"], "value": value(name)}
                 for name in entry["fields"]
             ],
             "reference": fill(display["reference"]),
@@ -120,8 +124,8 @@ def render_display(request):
         if "check_code" in entry:
             name = entry["check_code"]
             rendered["check_code"] = {
-                "label": display["values"][name]["label"],
-                "value": values[name],
+                "label": specs[name]["label"],
+                "value": value(name),
                 "note": fill(entry["check_note"]),
             }
         return rendered

@@ -32,7 +32,42 @@ function show(label, value, parent) {
   const title = document.createElement('p'); title.textContent = label; parent.append(title);
   const content = document.createElement('pre'); content.textContent = typeof value === 'string' ? value : JSON.stringify(value, null, 2); parent.append(content);
 }
+// Words filled from the checked act by the bundled definition: the act in the
+// person's words, the one value to compare, then a quiet list of facts.
+function rendered(item) {
+  const r = item.rendered;
+  const box = document.createElement('article');
+  const heading = document.createElement('h2'); heading.textContent = r.heading; box.append(heading);
+  const consequence = document.createElement('p'); consequence.textContent = r.consequence; box.append(consequence);
+  if (r.check_code) {
+    const code = document.createElement('p'); code.className = 'check-code';
+    const label = document.createElement('span'); label.textContent = r.check_code.label;
+    const value = document.createElement('code'); value.textContent = r.check_code.value;
+    const note = document.createElement('span'); note.textContent = r.check_code.note;
+    code.append(label, value, note); box.append(code);
+  }
+  const facts = document.createElement('dl');
+  for (const field of [...r.fields, {label: 'Reference', value: r.reference}]) {
+    const term = document.createElement('dt'); term.textContent = field.label;
+    const detail = document.createElement('dd'); detail.textContent = field.value;
+    facts.append(term, detail);
+  }
+  box.append(facts);
+  const details = document.createElement('details');
+  const summary = document.createElement('summary'); summary.textContent = 'Technical details'; details.append(summary);
+  show('Requester', item.request.requester, details);
+  show('Enforcer', item.request.enforcer.audience, details);
+  for (const field of r.technical_fields.filter(f => f !== 'organisation')) {
+    show(field, field.split('.').reduce((v, part) => v?.[part], item.request.act), details);
+  }
+  show('Exact act', item.request.act, details);
+  show('Deadline', new Date(item.request.deadline * 1000).toISOString(), details);
+  show('Full request commitment', item.digest, details);
+  box.append(details);
+  return box;
+}
 function display(item) {
+  if (item.rendered?.action) return rendered(item);
   const box = document.createElement('article');
   const heading = document.createElement('h2'); heading.textContent = item.display.heading; box.append(heading);
   show('What this approves', item.display.consequence, box);
@@ -55,7 +90,8 @@ async function refresh() {
   list.replaceChildren(); status.textContent = `Signed in as ${body.person}`;
   for (const item of body.requests) {
     const box = display(item);
-    for (const [text, act] of [['Approve', 'approve'], ['Deny', 'deny']]) {
+    const words = item.rendered?.action ? [[item.rendered.action, 'approve'], ['Cancel', 'deny']] : [['Approve', 'approve'], ['Deny', 'deny']];
+    for (const [text, act] of words) {
       const button = document.createElement('button'); button.textContent = text;
       button.onclick = () => run(async () => {
         const selection = {locator: item.locator, csrf};

@@ -24,7 +24,7 @@ from jsonschema import ValidationError
 from .canonical import canonical, parse
 from .ceremonies import Ceremonies
 from .ceremonies import commitment as token_commitment
-from .definitions import check_definition
+from .definitions import check_definition, render_display
 from .encoding import decode
 from .enrollment import Enrollments, PublicIssuer
 from .grading import watch_metadata
@@ -519,6 +519,7 @@ def create_app(store, *, public, origin, rp_id, grading, requests_per_ip=600):
                     "digest": row["digest"],
                     "request": r,
                     "display": d["display"],
+                    "rendered": render_display(r),
                 }
             )
         await current_session(request)

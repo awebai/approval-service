@@ -1,0 +1,1019 @@
+{
+  "source": "aweb docs/vectors/owner-act-v1.json at 63c8ea96",
+  "cases": [
+    {
+      "id": "activate-registration",
+      "owner_act_case": "activate_registration",
+      "owner_act_signing_bytes_b64url": "YXdlYi5vd25lci1hY3QvMQp7ImFjdCI6Imhvb2stYmluZGluZy5hY3RpdmF0ZSIsImF1ZCI6Imh0dHBzOi8vYXdlYi5leGFtcGxlLmNvbSIsImV4cGlyZXNfYXQiOiIyMDI2LTEwLTIwVDEyOjA1OjAwWiIsImlzc3VlZF9hdCI6IjIwMjYtMTAtMjBUMTI6MDA6MDBaIiwibm9uY2UiOiIwMTAxMDEwMTAxMDEwMTAxMDEwMTAxMDEwMTAxMDEwMSIsInN1YmplY3QiOnsiYXBwX2lkIjoibG9ncyIsImJpbmRpbmdfaWQiOiI2Zjk2MTlmZi04Yjg2LTQwMTEtYjQyZC0wMGMwNGZjOTY0ZmYiLCJjYXRhbG9nX2lkIjoiYXdlYi5ob29rcyIsImNhdGFsb2dfdmVyc2lvbiI6MSwiZGlnZXN0Ijoic2hhMjU2OjlmODZkMDgxODg0YzdkNjU5YTJmZWFhMGM1NWFkMDE1YTNiZjRmMWIyYjBiODIyY2QxNWQ2YzE1YjBmMDBhMDgiLCJnZW5lcmF0aW9uIjoyLCJob29rIjoicG9zdC1zZWNyZXQtdXNlLWhvb2siLCJpbnN0YWxsYXRpb25faWQiOiIxYjRlMjhiYS0yZmExLTRkM2ItYTNmNS1lZjE5YjVhNzYzM2IiLCJraW5kIjoicmVnaXN0cmF0aW9uIiwibWV0aG9kIjoiUE9TVCIsIm9yaWdpbiI6Imh0dHBzOi8vbG9ncy5leGFtcGxlLmNvbSIsInBhdGgiOiIvaG9va3MvaW5nZXN0Iiwic2NvcGVzIjpbImxvZ3M6aW5nZXN0Il0sInRvb2wiOiJpbmdlc3QifSwidGVhbV9pZCI6ImRlbW86ZXhhbXBsZS5jb20iLCJ0ZWFtX2tleV9kaWQiOiJkaWQ6a2V5Ono2TWt0Rm92emNhcE5aeVpCV3pGSnBDWGYyNkI4WExLZFh0d2Z3blhYRmViUGd6TSIsInR5cGUiOiJhd2ViLm93bmVyLWFjdCIsInYiOjF9",
+      "request": {
+        "version": 1,
+        "purpose": "act_approval",
+        "organisation": "example.com",
+        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+        "requester": {
+          "kind": "identity",
+          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
+        },
+        "enforcer": {
+          "audience": "https://app.aweb.example"
+        },
+        "definition": {
+          "id": "owner_act.sign",
+          "version": 1,
+          "sha256": "c7946ce41ecd93d0f54464a9f3fc326db548fd7b416addeec0274c6770cc37dc"
+        },
+        "act": {
+          "operation": "owner_act.sign",
+          "target": {
+            "team_id": "demo:example.com",
+            "act": "hook-binding.activate",
+            "aud": "https://aweb.example.com",
+            "signing_sha256": "874f17d60f51479b7feb58309c7e782b94844a2ee700873142d79f56f5fa02bb",
+            "app_id": "logs",
+            "origin": "https://logs.example.com",
+            "facts": {
+              "binding_id": "6f9619ff-8b86-4011-b42d-00c04fc964ff",
+              "hook": "post-secret-use-hook",
+              "kind": "registration",
+              "catalog_id": "aweb.hooks",
+              "catalog_version": 1,
+              "digest": "sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+            }
+          },
+          "expected_revision": 3
+        },
+        "not_before": 1792497600,
+        "deadline": 1792497900,
+        "nonce": {
+          "kid": "k1",
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "accept": true,
+      "display": {
+        "heading": "Send logs.example.com the record of every use of a secret in demo?",
+        "consequence": "demo at example.com will start sending logs.example.com the record of every use of a secret, from now on. You can stop it later.",
+        "action": "Start sending"
+      }
+    },
+    {
+      "id": "revoke-registration",
+      "owner_act_case": "revoke_registration",
+      "owner_act_signing_bytes_b64url": "YXdlYi5vd25lci1hY3QvMQp7ImFjdCI6Imhvb2stYmluZGluZy5yZXZva2UiLCJhdWQiOiJodHRwczovL2F3ZWIuZXhhbXBsZS5jb20iLCJleHBpcmVzX2F0IjoiMjAyNi0xMC0yMFQxMjowNTowMFoiLCJpc3N1ZWRfYXQiOiIyMDI2LTEwLTIwVDEyOjAwOjAwWiIsIm5vbmNlIjoiMDMwMzAzMDMwMzAzMDMwMzAzMDMwMzAzMDMwMzAzMDMiLCJzdWJqZWN0Ijp7ImFwcF9pZCI6ImxvZ3MiLCJiaW5kaW5nX2lkIjoiNmY5NjE5ZmYtOGI4Ni00MDExLWI0MmQtMDBjMDRmYzk2NGZmIiwiY2F0YWxvZ19pZCI6ImF3ZWIuaG9va3MiLCJjYXRhbG9nX3ZlcnNpb24iOjEsImRpZ2VzdCI6InNoYTI1Njo5Zjg2ZDA4MTg4NGM3ZDY1OWEyZmVhYTBjNTVhZDAxNWEzYmY0ZjFiMmIwYjgyMmNkMTVkNmMxNWIwZjAwYTA4IiwiZ2VuZXJhdGlvbiI6MiwiaG9vayI6InBvc3Qtc2VjcmV0LXVzZS1ob29rIiwiaW5zdGFsbGF0aW9uX2lkIjoiMWI0ZTI4YmEtMmZhMS00ZDNiLWEzZjUtZWYxOWI1YTc2MzNiIiwia2luZCI6InJlZ2lzdHJhdGlvbiIsIm1ldGhvZCI6IlBPU1QiLCJvcmlnaW4iOiJodHRwczovL2xvZ3MuZXhhbXBsZS5jb20iLCJwYXRoIjoiL2hvb2tzL2luZ2VzdCIsInNjb3BlcyI6WyJsb2dzOmluZ2VzdCJdLCJ0b29sIjoiaW5nZXN0In0sInRlYW1faWQiOiJkZW1vOmV4YW1wbGUuY29tIiwidGVhbV9rZXlfZGlkIjoiZGlkOmtleTp6Nk1rdEZvdnpjYXBOWnlaQld6RkpwQ1hmMjZCOFhMS2RYdHdmd25YWEZlYlBnek0iLCJ0eXBlIjoiYXdlYi5vd25lci1hY3QiLCJ2IjoxfQ",
+      "request": {
+        "version": 1,
+        "purpose": "act_approval",
+        "organisation": "example.com",
+        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+        "requester": {
+          "kind": "identity",
+          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
+        },
+        "enforcer": {
+          "audience": "https://app.aweb.example"
+        },
+        "definition": {
+          "id": "owner_act.sign",
+          "version": 1,
+          "sha256": "c7946ce41ecd93d0f54464a9f3fc326db548fd7b416addeec0274c6770cc37dc"
+        },
+        "act": {
+          "operation": "owner_act.sign",
+          "target": {
+            "team_id": "demo:example.com",
+            "act": "hook-binding.revoke",
+            "aud": "https://aweb.example.com",
+            "signing_sha256": "aab211271932cd1eaec632e9b219c864364524492e25f6f55dc82c55458f82d8",
+            "app_id": "logs",
+            "origin": "https://logs.example.com",
+            "facts": {
+              "binding_id": "6f9619ff-8b86-4011-b42d-00c04fc964ff",
+              "hook": "post-secret-use-hook",
+              "kind": "registration",
+              "catalog_id": "aweb.hooks",
+              "catalog_version": 1
+            }
+          },
+          "expected_revision": 3
+        },
+        "not_before": 1792497600,
+        "deadline": 1792497900,
+        "nonce": {
+          "kid": "k1",
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "accept": true,
+      "display": {
+        "heading": "Stop sending logs.example.com the record of every use of a secret in demo?",
+        "consequence": "logs.example.com will no longer receive the record of every use of a secret in demo at example.com. Parts of the app may stop working for this team until you turn it on again. Only you can turn it on again.",
+        "action": "Stop sending"
+      }
+    },
+    {
+      "id": "designate-human-reader",
+      "owner_act_case": "designate_human_reader",
+      "owner_act_signing_bytes_b64url": "YXdlYi5vd25lci1hY3QvMQp7ImFjdCI6Imh1bWFuLXJvbGUuZGVzaWduYXRlIiwiYXVkIjoiaHR0cHM6Ly9sb2dzLmV4YW1wbGUuY29tIiwiZXhwaXJlc19hdCI6IjIwMjYtMTAtMjBUMTI6MDU6MDBaIiwiaXNzdWVkX2F0IjoiMjAyNi0xMC0yMFQxMjowMDowMFoiLCJub25jZSI6IjBmMGYwZjBmMGYwZjBmMGYwZjBmMGYwZjBmMGYwZjBmIiwic3ViamVjdCI6eyJhcHBfaWQiOiJsb2dzIiwiY3JlZGVudGlhbF9zaGEyNTYiOiI5Y2UwYzAyNjRjOTE0NjAxYTEyOTJkOWM0ODdmMjUwMDE3NTNhYWU1MTNmNTk5ZGIxZmZiOWQzOWQ4OTJjNDM2IiwiaW5zdGFsbGF0aW9uX2lkIjoiMWI0ZTI4YmEtMmZhMS00ZDNiLWEzZjUtZWYxOWI1YTc2MzNiIiwicHJpbmNpcGFsIjoiZGlkOmF3OjJaZjRMcThtM1ZZYjluS2M1UmpUczdIZCIsInJvbGUiOiJsb2dzLnJlYWRlciJ9LCJ0ZWFtX2lkIjoiZGVtbzpleGFtcGxlLmNvbSIsInRlYW1fa2V5X2RpZCI6ImRpZDprZXk6ejZNa3RGb3Z6Y2FwTlp5WkJXekZKcENYZjI2QjhYTEtkWHR3ZnduWFhGZWJQZ3pNIiwidHlwZSI6ImF3ZWIub3duZXItYWN0IiwidiI6MX0",
+      "request": {
+        "version": 1,
+        "purpose": "act_approval",
+        "organisation": "example.com",
+        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+        "requester": {
+          "kind": "identity",
+          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
+        },
+        "enforcer": {
+          "audience": "https://app.aweb.example"
+        },
+        "definition": {
+          "id": "owner_act.sign",
+          "version": 1,
+          "sha256": "c7946ce41ecd93d0f54464a9f3fc326db548fd7b416addeec0274c6770cc37dc"
+        },
+        "act": {
+          "operation": "owner_act.sign",
+          "target": {
+            "team_id": "demo:example.com",
+            "act": "human-role.designate",
+            "aud": "https://logs.example.com",
+            "signing_sha256": "79a568a0b25c7f0530c479d85b17844565850a5c505a333f6f0a4ba29cdf2b47",
+            "app_id": "logs",
+            "origin": "https://logs.example.com",
+            "facts": {
+              "role": "logs.reader",
+              "label": "Logs reader",
+              "principal_address": "example.com/ana",
+              "principal_kind": "human",
+              "credential_kind": "passkey",
+              "credential_fingerprint": "9ce0 c026 4c91 4601"
+            }
+          },
+          "expected_revision": 3
+        },
+        "not_before": 1792497600,
+        "deadline": 1792497900,
+        "nonce": {
+          "kid": "k1",
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "accept": true,
+      "display": {
+        "heading": "Make example.com/ana Logs reader at logs.example.com for demo?",
+        "consequence": "example.com/ana will be Logs reader for demo at example.com, using one passkey. This cannot be taken back yet.",
+        "action": "Make example.com/ana Logs reader",
+        "check_code": {
+          "label": "Check code",
+          "value": "9ce0 c026 4c91 4601",
+          "note": "It must match the code logs.example.com shows. If it does not, cancel."
+        }
+      }
+    },
+    {
+      "id": "designate-human-owner-with-notice-contact",
+      "owner_act_case": "designate_human_owner_with_notice_contact",
+      "owner_act_signing_bytes_b64url": "YXdlYi5vd25lci1hY3QvMQp7ImFjdCI6Imh1bWFuLXJvbGUuZGVzaWduYXRlIiwiYXVkIjoiaHR0cHM6Ly9zZWNyZXRzLmV4YW1wbGUuY29tIiwiZXhwaXJlc19hdCI6IjIwMjYtMTAtMjBUMTI6MDU6MDBaIiwiaXNzdWVkX2F0IjoiMjAyNi0xMC0yMFQxMjowMDowMFoiLCJub25jZSI6IjBlMGUwZTBlMGUwZTBlMGUwZTBlMGUwZTBlMGUwZTBlIiwic3ViamVjdCI6eyJhcHBfaWQiOiJzZWNyZXRzIiwiY3JlZGVudGlhbF9zaGEyNTYiOiI5Y2UwYzAyNjRjOTE0NjAxYTEyOTJkOWM0ODdmMjUwMDE3NTNhYWU1MTNmNTk5ZGIxZmZiOWQzOWQ4OTJjNDM2IiwiaW5zdGFsbGF0aW9uX2lkIjoiMWI0ZTI4YmEtMmZhMS00ZDNiLWEzZjUtZWYxOWI1YTc2MzNiIiwibm90aWNlX2NvbnRhY3Rfc2hhMjU2IjoiYzhjZDNjNjQyNzMwMWVhZjY2NjViY2NhY2Q2NWRkYjYxNDUyN2FjYzg0M2ExNTQ2M2UzZmFiYTU3MTI0YzM1MSIsInByaW5jaXBhbCI6ImRpZDphdzoyWmY0THE4bTNWWWI5bktjNVJqVHM3SGQiLCJyb2xlIjoic2VjcmV0cy5vd25lciJ9LCJ0ZWFtX2lkIjoiZGVtbzpleGFtcGxlLmNvbSIsInRlYW1fa2V5X2RpZCI6ImRpZDprZXk6ejZNa3RGb3Z6Y2FwTlp5WkJXekZKcENYZjI2QjhYTEtkWHR3ZnduWFhGZWJQZ3pNIiwidHlwZSI6ImF3ZWIub3duZXItYWN0IiwidiI6MX0",
+      "request": {
+        "version": 1,
+        "purpose": "act_approval",
+        "organisation": "example.com",
+        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+        "requester": {
+          "kind": "identity",
+          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
+        },
+        "enforcer": {
+          "audience": "https://app.aweb.example"
+        },
+        "definition": {
+          "id": "owner_act.sign",
+          "version": 1,
+          "sha256": "c7946ce41ecd93d0f54464a9f3fc326db548fd7b416addeec0274c6770cc37dc"
+        },
+        "act": {
+          "operation": "owner_act.sign",
+          "target": {
+            "team_id": "demo:example.com",
+            "act": "human-role.designate",
+            "aud": "https://secrets.example.com",
+            "signing_sha256": "f5e88fa84c5285784d3e007dcab248a58dd197ab4bfef5d92c106ddbc4a8b10e",
+            "app_id": "secrets",
+            "origin": "https://secrets.example.com",
+            "facts": {
+              "role": "secrets.owner",
+              "label": "Secrets owner",
+              "principal_address": "example.com/ana",
+              "principal_kind": "human",
+              "credential_kind": "security_key",
+              "credential_fingerprint": "9ce0 c026 4c91 4601",
+              "notice_contact": "security@example.com"
+            }
+          },
+          "expected_revision": 3
+        },
+        "not_before": 1792497600,
+        "deadline": 1792497900,
+        "nonce": {
+          "kid": "k1",
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "accept": true,
+      "display": {
+        "heading": "Make example.com/ana Secrets owner at secrets.example.com for demo?",
+        "consequence": "example.com/ana will be Secrets owner for demo at example.com, using one security key. This cannot be taken back yet.",
+        "action": "Make example.com/ana Secrets owner",
+        "check_code": {
+          "label": "Check code",
+          "value": "9ce0 c026 4c91 4601",
+          "note": "It must match the code secrets.example.com shows. If it does not, cancel."
+        }
+      }
+    },
+    {
+      "id": "apps-govern-assign",
+      "request": {
+        "version": 1,
+        "purpose": "act_approval",
+        "organisation": "example.com",
+        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+        "requester": {
+          "kind": "identity",
+          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
+        },
+        "enforcer": {
+          "audience": "https://app.aweb.example"
+        },
+        "definition": {
+          "id": "apps_govern.assign",
+          "version": 1,
+          "sha256": "508226ceb0897640230390356ce2f069581ac31007986902a6ff1ecba72d6d46"
+        },
+        "act": {
+          "operation": "apps_govern.assign",
+          "target": {
+            "organisation": "example.com",
+            "holder_did_aw": "did:aw:3Ag5Mr9n4WZc1oLd6SkUt8Je",
+            "holder_address": "example.com/ben"
+          },
+          "expected_revision": 3
+        },
+        "not_before": 1792497600,
+        "deadline": 1792497900,
+        "nonce": {
+          "kid": "k1",
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "accept": true,
+      "display": {
+        "heading": "Let example.com/ben decide which apps example.com uses?",
+        "consequence": "example.com/ben will approve what apps may do in every team of example.com, instead of you. Only example.com/ben can hand this on again.",
+        "action": "Hand it to example.com/ben"
+      }
+    },
+    {
+      "id": "revoke-carries-digest",
+      "request": {
+        "version": 1,
+        "purpose": "act_approval",
+        "organisation": "example.com",
+        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+        "requester": {
+          "kind": "identity",
+          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
+        },
+        "enforcer": {
+          "audience": "https://app.aweb.example"
+        },
+        "definition": {
+          "id": "owner_act.sign",
+          "version": 1,
+          "sha256": "c7946ce41ecd93d0f54464a9f3fc326db548fd7b416addeec0274c6770cc37dc"
+        },
+        "act": {
+          "operation": "owner_act.sign",
+          "target": {
+            "team_id": "demo:example.com",
+            "act": "hook-binding.revoke",
+            "aud": "https://aweb.example.com",
+            "signing_sha256": "aab211271932cd1eaec632e9b219c864364524492e25f6f55dc82c55458f82d8",
+            "app_id": "logs",
+            "origin": "https://logs.example.com",
+            "facts": {
+              "binding_id": "6f9619ff-8b86-4011-b42d-00c04fc964ff",
+              "hook": "post-secret-use-hook",
+              "kind": "registration",
+              "catalog_id": "aweb.hooks",
+              "catalog_version": 1,
+              "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+            }
+          },
+          "expected_revision": 3
+        },
+        "not_before": 1792497600,
+        "deadline": 1792497900,
+        "nonce": {
+          "kid": "k1",
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "accept": false,
+      "expected_error": "definition_invalid"
+    },
+    {
+      "id": "activate-without-digest",
+      "request": {
+        "version": 1,
+        "purpose": "act_approval",
+        "organisation": "example.com",
+        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+        "requester": {
+          "kind": "identity",
+          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
+        },
+        "enforcer": {
+          "audience": "https://app.aweb.example"
+        },
+        "definition": {
+          "id": "owner_act.sign",
+          "version": 1,
+          "sha256": "c7946ce41ecd93d0f54464a9f3fc326db548fd7b416addeec0274c6770cc37dc"
+        },
+        "act": {
+          "operation": "owner_act.sign",
+          "target": {
+            "team_id": "demo:example.com",
+            "act": "hook-binding.activate",
+            "aud": "https://aweb.example.com",
+            "signing_sha256": "874f17d60f51479b7feb58309c7e782b94844a2ee700873142d79f56f5fa02bb",
+            "app_id": "logs",
+            "origin": "https://logs.example.com",
+            "facts": {
+              "binding_id": "6f9619ff-8b86-4011-b42d-00c04fc964ff",
+              "hook": "post-secret-use-hook",
+              "kind": "registration",
+              "catalog_id": "aweb.hooks",
+              "catalog_version": 1
+            }
+          },
+          "expected_revision": 3
+        },
+        "not_before": 1792497600,
+        "deadline": 1792497900,
+        "nonce": {
+          "kid": "k1",
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "accept": false,
+      "expected_error": "definition_invalid"
+    },
+    {
+      "id": "act-not-in-this-version",
+      "request": {
+        "version": 1,
+        "purpose": "act_approval",
+        "organisation": "example.com",
+        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+        "requester": {
+          "kind": "identity",
+          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
+        },
+        "enforcer": {
+          "audience": "https://app.aweb.example"
+        },
+        "definition": {
+          "id": "owner_act.sign",
+          "version": 1,
+          "sha256": "c7946ce41ecd93d0f54464a9f3fc326db548fd7b416addeec0274c6770cc37dc"
+        },
+        "act": {
+          "operation": "owner_act.sign",
+          "target": {
+            "team_id": "demo:example.com",
+            "act": "hook-binding.activate-set",
+            "aud": "https://aweb.example.com",
+            "signing_sha256": "aab211271932cd1eaec632e9b219c864364524492e25f6f55dc82c55458f82d8",
+            "app_id": "logs",
+            "origin": "https://logs.example.com",
+            "facts": {
+              "binding_id": "6f9619ff-8b86-4011-b42d-00c04fc964ff",
+              "hook": "post-secret-use-hook",
+              "kind": "registration",
+              "catalog_id": "aweb.hooks",
+              "catalog_version": 1
+            }
+          },
+          "expected_revision": 3
+        },
+        "not_before": 1792497600,
+        "deadline": 1792497900,
+        "nonce": {
+          "kid": "k1",
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "accept": false,
+      "expected_error": "definition_invalid"
+    },
+    {
+      "id": "designate-names-an-agent",
+      "request": {
+        "version": 1,
+        "purpose": "act_approval",
+        "organisation": "example.com",
+        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+        "requester": {
+          "kind": "identity",
+          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
+        },
+        "enforcer": {
+          "audience": "https://app.aweb.example"
+        },
+        "definition": {
+          "id": "owner_act.sign",
+          "version": 1,
+          "sha256": "c7946ce41ecd93d0f54464a9f3fc326db548fd7b416addeec0274c6770cc37dc"
+        },
+        "act": {
+          "operation": "owner_act.sign",
+          "target": {
+            "team_id": "demo:example.com",
+            "act": "human-role.designate",
+            "aud": "https://logs.example.com",
+            "signing_sha256": "79a568a0b25c7f0530c479d85b17844565850a5c505a333f6f0a4ba29cdf2b47",
+            "app_id": "logs",
+            "origin": "https://logs.example.com",
+            "facts": {
+              "role": "logs.reader",
+              "label": "Logs reader",
+              "principal_address": "example.com/ana",
+              "principal_kind": "agent",
+              "credential_kind": "passkey",
+              "credential_fingerprint": "9ce0 c026 4c91 4601"
+            }
+          },
+          "expected_revision": 3
+        },
+        "not_before": 1792497600,
+        "deadline": 1792497900,
+        "nonce": {
+          "kid": "k1",
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "accept": false,
+      "expected_error": "definition_invalid"
+    },
+    {
+      "id": "designate-with-revoke-facts",
+      "request": {
+        "version": 1,
+        "purpose": "act_approval",
+        "organisation": "example.com",
+        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+        "requester": {
+          "kind": "identity",
+          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
+        },
+        "enforcer": {
+          "audience": "https://app.aweb.example"
+        },
+        "definition": {
+          "id": "owner_act.sign",
+          "version": 1,
+          "sha256": "c7946ce41ecd93d0f54464a9f3fc326db548fd7b416addeec0274c6770cc37dc"
+        },
+        "act": {
+          "operation": "owner_act.sign",
+          "target": {
+            "team_id": "demo:example.com",
+            "act": "human-role.designate",
+            "aud": "https://logs.example.com",
+            "signing_sha256": "79a568a0b25c7f0530c479d85b17844565850a5c505a333f6f0a4ba29cdf2b47",
+            "app_id": "logs",
+            "origin": "https://logs.example.com",
+            "facts": {
+              "binding_id": "6f9619ff-8b86-4011-b42d-00c04fc964ff",
+              "hook": "post-secret-use-hook",
+              "kind": "registration",
+              "catalog_id": "aweb.hooks",
+              "catalog_version": 1
+            }
+          },
+          "expected_revision": 3
+        },
+        "not_before": 1792497600,
+        "deadline": 1792497900,
+        "nonce": {
+          "kid": "k1",
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "accept": false,
+      "expected_error": "definition_invalid"
+    },
+    {
+      "id": "free-form-target-member",
+      "request": {
+        "version": 1,
+        "purpose": "act_approval",
+        "organisation": "example.com",
+        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+        "requester": {
+          "kind": "identity",
+          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
+        },
+        "enforcer": {
+          "audience": "https://app.aweb.example"
+        },
+        "definition": {
+          "id": "owner_act.sign",
+          "version": 1,
+          "sha256": "c7946ce41ecd93d0f54464a9f3fc326db548fd7b416addeec0274c6770cc37dc"
+        },
+        "act": {
+          "operation": "owner_act.sign",
+          "target": {
+            "team_id": "demo:example.com",
+            "act": "hook-binding.activate",
+            "aud": "https://aweb.example.com",
+            "signing_sha256": "874f17d60f51479b7feb58309c7e782b94844a2ee700873142d79f56f5fa02bb",
+            "app_id": "logs",
+            "origin": "https://logs.example.com",
+            "facts": {
+              "binding_id": "6f9619ff-8b86-4011-b42d-00c04fc964ff",
+              "hook": "post-secret-use-hook",
+              "kind": "registration",
+              "catalog_id": "aweb.hooks",
+              "catalog_version": 1,
+              "digest": "sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+            },
+            "note": "please approve"
+          },
+          "expected_revision": 3
+        },
+        "not_before": 1792497600,
+        "deadline": 1792497900,
+        "nonce": {
+          "kid": "k1",
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "accept": false,
+      "expected_error": "definition_invalid"
+    },
+    {
+      "id": "free-form-fact",
+      "request": {
+        "version": 1,
+        "purpose": "act_approval",
+        "organisation": "example.com",
+        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+        "requester": {
+          "kind": "identity",
+          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
+        },
+        "enforcer": {
+          "audience": "https://app.aweb.example"
+        },
+        "definition": {
+          "id": "owner_act.sign",
+          "version": 1,
+          "sha256": "c7946ce41ecd93d0f54464a9f3fc326db548fd7b416addeec0274c6770cc37dc"
+        },
+        "act": {
+          "operation": "owner_act.sign",
+          "target": {
+            "team_id": "demo:example.com",
+            "act": "human-role.designate",
+            "aud": "https://logs.example.com",
+            "signing_sha256": "79a568a0b25c7f0530c479d85b17844565850a5c505a333f6f0a4ba29cdf2b47",
+            "app_id": "logs",
+            "origin": "https://logs.example.com",
+            "facts": {
+              "role": "logs.reader",
+              "label": "Logs reader",
+              "principal_address": "example.com/ana",
+              "principal_kind": "human",
+              "credential_kind": "passkey",
+              "credential_fingerprint": "9ce0 c026 4c91 4601",
+              "note": "please approve"
+            }
+          },
+          "expected_revision": 3
+        },
+        "not_before": 1792497600,
+        "deadline": 1792497900,
+        "nonce": {
+          "kid": "k1",
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "accept": false,
+      "expected_error": "definition_invalid"
+    },
+    {
+      "id": "uppercase-signing-hash",
+      "request": {
+        "version": 1,
+        "purpose": "act_approval",
+        "organisation": "example.com",
+        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+        "requester": {
+          "kind": "identity",
+          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
+        },
+        "enforcer": {
+          "audience": "https://app.aweb.example"
+        },
+        "definition": {
+          "id": "owner_act.sign",
+          "version": 1,
+          "sha256": "c7946ce41ecd93d0f54464a9f3fc326db548fd7b416addeec0274c6770cc37dc"
+        },
+        "act": {
+          "operation": "owner_act.sign",
+          "target": {
+            "team_id": "demo:example.com",
+            "act": "hook-binding.activate",
+            "aud": "https://aweb.example.com",
+            "signing_sha256": "874F17D60F51479B7FEB58309C7E782B94844A2EE700873142D79F56F5FA02BB",
+            "app_id": "logs",
+            "origin": "https://logs.example.com",
+            "facts": {
+              "binding_id": "6f9619ff-8b86-4011-b42d-00c04fc964ff",
+              "hook": "post-secret-use-hook",
+              "kind": "registration",
+              "catalog_id": "aweb.hooks",
+              "catalog_version": 1,
+              "digest": "sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+            }
+          },
+          "expected_revision": 3
+        },
+        "not_before": 1792497600,
+        "deadline": 1792497900,
+        "nonce": {
+          "kid": "k1",
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "accept": false,
+      "expected_error": "definition_invalid"
+    },
+    {
+      "id": "noncanonical-team-id",
+      "request": {
+        "version": 1,
+        "purpose": "act_approval",
+        "organisation": "example.com",
+        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+        "requester": {
+          "kind": "identity",
+          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
+        },
+        "enforcer": {
+          "audience": "https://app.aweb.example"
+        },
+        "definition": {
+          "id": "owner_act.sign",
+          "version": 1,
+          "sha256": "c7946ce41ecd93d0f54464a9f3fc326db548fd7b416addeec0274c6770cc37dc"
+        },
+        "act": {
+          "operation": "owner_act.sign",
+          "target": {
+            "team_id": "Demo:example.com",
+            "act": "hook-binding.activate",
+            "aud": "https://aweb.example.com",
+            "signing_sha256": "874f17d60f51479b7feb58309c7e782b94844a2ee700873142d79f56f5fa02bb",
+            "app_id": "logs",
+            "origin": "https://logs.example.com",
+            "facts": {
+              "binding_id": "6f9619ff-8b86-4011-b42d-00c04fc964ff",
+              "hook": "post-secret-use-hook",
+              "kind": "registration",
+              "catalog_id": "aweb.hooks",
+              "catalog_version": 1,
+              "digest": "sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+            }
+          },
+          "expected_revision": 3
+        },
+        "not_before": 1792497600,
+        "deadline": 1792497900,
+        "nonce": {
+          "kid": "k1",
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "accept": false,
+      "expected_error": "definition_invalid"
+    },
+    {
+      "id": "insecure-audience",
+      "request": {
+        "version": 1,
+        "purpose": "act_approval",
+        "organisation": "example.com",
+        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+        "requester": {
+          "kind": "identity",
+          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
+        },
+        "enforcer": {
+          "audience": "https://app.aweb.example"
+        },
+        "definition": {
+          "id": "owner_act.sign",
+          "version": 1,
+          "sha256": "c7946ce41ecd93d0f54464a9f3fc326db548fd7b416addeec0274c6770cc37dc"
+        },
+        "act": {
+          "operation": "owner_act.sign",
+          "target": {
+            "team_id": "demo:example.com",
+            "act": "hook-binding.activate",
+            "aud": "http://aweb.example.com",
+            "signing_sha256": "874f17d60f51479b7feb58309c7e782b94844a2ee700873142d79f56f5fa02bb",
+            "app_id": "logs",
+            "origin": "https://logs.example.com",
+            "facts": {
+              "binding_id": "6f9619ff-8b86-4011-b42d-00c04fc964ff",
+              "hook": "post-secret-use-hook",
+              "kind": "registration",
+              "catalog_id": "aweb.hooks",
+              "catalog_version": 1,
+              "digest": "sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+            }
+          },
+          "expected_revision": 3
+        },
+        "not_before": 1792497600,
+        "deadline": 1792497900,
+        "nonce": {
+          "kid": "k1",
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "accept": false,
+      "expected_error": "definition_invalid"
+    },
+    {
+      "id": "fingerprint-not-grouped",
+      "request": {
+        "version": 1,
+        "purpose": "act_approval",
+        "organisation": "example.com",
+        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+        "requester": {
+          "kind": "identity",
+          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
+        },
+        "enforcer": {
+          "audience": "https://app.aweb.example"
+        },
+        "definition": {
+          "id": "owner_act.sign",
+          "version": 1,
+          "sha256": "c7946ce41ecd93d0f54464a9f3fc326db548fd7b416addeec0274c6770cc37dc"
+        },
+        "act": {
+          "operation": "owner_act.sign",
+          "target": {
+            "team_id": "demo:example.com",
+            "act": "human-role.designate",
+            "aud": "https://logs.example.com",
+            "signing_sha256": "79a568a0b25c7f0530c479d85b17844565850a5c505a333f6f0a4ba29cdf2b47",
+            "app_id": "logs",
+            "origin": "https://logs.example.com",
+            "facts": {
+              "role": "logs.reader",
+              "label": "Logs reader",
+              "principal_address": "example.com/ana",
+              "principal_kind": "human",
+              "credential_kind": "passkey",
+              "credential_fingerprint": "9ce0c0264c914601"
+            }
+          },
+          "expected_revision": 3
+        },
+        "not_before": 1792497600,
+        "deadline": 1792497900,
+        "nonce": {
+          "kid": "k1",
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "accept": false,
+      "expected_error": "definition_invalid"
+    },
+    {
+      "id": "missing-expected-revision",
+      "request": {
+        "version": 1,
+        "purpose": "act_approval",
+        "organisation": "example.com",
+        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+        "requester": {
+          "kind": "identity",
+          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
+        },
+        "enforcer": {
+          "audience": "https://app.aweb.example"
+        },
+        "definition": {
+          "id": "owner_act.sign",
+          "version": 1,
+          "sha256": "c7946ce41ecd93d0f54464a9f3fc326db548fd7b416addeec0274c6770cc37dc"
+        },
+        "act": {
+          "operation": "owner_act.sign",
+          "target": {
+            "team_id": "demo:example.com",
+            "act": "hook-binding.activate",
+            "aud": "https://aweb.example.com",
+            "signing_sha256": "874f17d60f51479b7feb58309c7e782b94844a2ee700873142d79f56f5fa02bb",
+            "app_id": "logs",
+            "origin": "https://logs.example.com",
+            "facts": {
+              "binding_id": "6f9619ff-8b86-4011-b42d-00c04fc964ff",
+              "hook": "post-secret-use-hook",
+              "kind": "registration",
+              "catalog_id": "aweb.hooks",
+              "catalog_version": 1,
+              "digest": "sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+            }
+          }
+        },
+        "not_before": 1792497600,
+        "deadline": 1792497900,
+        "nonce": {
+          "kid": "k1",
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "accept": false,
+      "expected_error": "definition_invalid"
+    },
+    {
+      "id": "operation-is-the-action-name",
+      "request": {
+        "version": 1,
+        "purpose": "act_approval",
+        "organisation": "example.com",
+        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+        "requester": {
+          "kind": "identity",
+          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
+        },
+        "enforcer": {
+          "audience": "https://app.aweb.example"
+        },
+        "definition": {
+          "id": "owner_act.sign",
+          "version": 1,
+          "sha256": "c7946ce41ecd93d0f54464a9f3fc326db548fd7b416addeec0274c6770cc37dc"
+        },
+        "act": {
+          "operation": "team.owner_act.sign",
+          "target": {
+            "team_id": "demo:example.com",
+            "act": "hook-binding.activate",
+            "aud": "https://aweb.example.com",
+            "signing_sha256": "874f17d60f51479b7feb58309c7e782b94844a2ee700873142d79f56f5fa02bb",
+            "app_id": "logs",
+            "origin": "https://logs.example.com",
+            "facts": {
+              "binding_id": "6f9619ff-8b86-4011-b42d-00c04fc964ff",
+              "hook": "post-secret-use-hook",
+              "kind": "registration",
+              "catalog_id": "aweb.hooks",
+              "catalog_version": 1,
+              "digest": "sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+            }
+          },
+          "expected_revision": 3
+        },
+        "not_before": 1792497600,
+        "deadline": 1792497900,
+        "nonce": {
+          "kid": "k1",
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "accept": false,
+      "expected_error": "definition_invalid"
+    },
+    {
+      "id": "holder-is-a-did-key",
+      "request": {
+        "version": 1,
+        "purpose": "act_approval",
+        "organisation": "example.com",
+        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+        "requester": {
+          "kind": "identity",
+          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
+        },
+        "enforcer": {
+          "audience": "https://app.aweb.example"
+        },
+        "definition": {
+          "id": "apps_govern.assign",
+          "version": 1,
+          "sha256": "508226ceb0897640230390356ce2f069581ac31007986902a6ff1ecba72d6d46"
+        },
+        "act": {
+          "operation": "apps_govern.assign",
+          "target": {
+            "organisation": "example.com",
+            "holder_did_aw": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM",
+            "holder_address": "example.com/ben"
+          },
+          "expected_revision": 3
+        },
+        "not_before": 1792497600,
+        "deadline": 1792497900,
+        "nonce": {
+          "kid": "k1",
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "accept": false,
+      "expected_error": "definition_invalid"
+    },
+    {
+      "id": "definition-hash-mismatch",
+      "request": {
+        "version": 1,
+        "purpose": "act_approval",
+        "organisation": "example.com",
+        "approver": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+        "requester": {
+          "kind": "identity",
+          "id": "did:aw:2Zf4Lq8m3VYb9nKc5RjTs7Hd",
+          "key": "did:key:z6MktFovzcapNZyZBWzFJpCXf26B8XLKdXtwfwnXXFebPgzM"
+        },
+        "enforcer": {
+          "audience": "https://app.aweb.example"
+        },
+        "definition": {
+          "id": "owner_act.sign",
+          "version": 1,
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        },
+        "act": {
+          "operation": "owner_act.sign",
+          "target": {
+            "team_id": "demo:example.com",
+            "act": "hook-binding.activate",
+            "aud": "https://aweb.example.com",
+            "signing_sha256": "874f17d60f51479b7feb58309c7e782b94844a2ee700873142d79f56f5fa02bb",
+            "app_id": "logs",
+            "origin": "https://logs.example.com",
+            "facts": {
+              "binding_id": "6f9619ff-8b86-4011-b42d-00c04fc964ff",
+              "hook": "post-secret-use-hook",
+              "kind": "registration",
+              "catalog_id": "aweb.hooks",
+              "catalog_version": 1,
+              "digest": "sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+            }
+          },
+          "expected_revision": 3
+        },
+        "not_before": 1792497600,
+        "deadline": 1792497900,
+        "nonce": {
+          "kid": "k1",
+          "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "accept": false,
+      "expected_error": "definition_mismatch"
+    }
+  ]
+}
