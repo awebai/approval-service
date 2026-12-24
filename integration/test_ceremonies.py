@@ -8,10 +8,11 @@ import hashlib
 import time
 
 import pytest
-from receipts import PREFIX, b64, signed_client
+from receipts import PREFIX, signed_client
 
 from approval_service.canonical import canonical
 from approval_service.ceremonies import Ceremonies
+from approval_service.encoding import encode
 from approval_service.requester import AdmittedRequester
 from approval_service.store import StoreRefused
 from approval_service.verify import Refused
@@ -34,7 +35,9 @@ async def active_port(store):
         requester={"kind": "identity", "id": trust.person, "key": trust.identity_key},
     )
     w["receipt"].update(
-        binding=binding, id_chain=creation["id_chain"], request_bytes=b64(canonical(r))
+        binding=binding,
+        id_chain=creation["id_chain"],
+        request_bytes=encode(canonical(r)),
     )
     w["user_handle"] = started["public_key"]["user"]["id"]
     requester = AdmittedRequester(canonical(r["requester"]), r["requester"]["key"], now)
@@ -73,9 +76,9 @@ def login_assertion(w, options, *, uv=True):
         + b"\x00" * 4
     )
     a.update(
-        client_data_json=b64(client),
-        authenticator_data=b64(auth),
-        signature=b64(
+        client_data_json=encode(client),
+        authenticator_data=encode(auth),
+        signature=encode(
             w["private"].sign(
                 auth + hashlib.sha256(client).digest(), ec.ECDSA(hashes.SHA256())
             )
@@ -258,7 +261,7 @@ async def test_anonymous_login_does_not_enumerate_people_or_accept_another_handl
     assertion = login_assertion(w, options)
     with pytest.raises(Refused, match="credential_not_enrolled"):
         await ceremonies.finish_login(
-            options["id"], assertion, b64(b"another-handle"), trust
+            options["id"], assertion, encode(b"another-handle"), trust
         )
     assert await store.db.fetch_one(
         "SELECT count(*) AS n FROM {{tables.approval_sessions}}"

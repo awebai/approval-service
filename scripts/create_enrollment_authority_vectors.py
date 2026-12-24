@@ -16,7 +16,10 @@ from nacl.signing import SigningKey
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
-from receipts import assertion, b64, canon, fixture
+from receipts import assertion, fixture
+
+from approval_service.canonical import canonical
+from approval_service.encoding import encode
 
 path = ROOT / "vectors/enrollment-authority-v1.json"
 if path.exists():
@@ -46,7 +49,9 @@ for name, source_name, signer_seed, accepted in [
     )
     binding = {
         "binding": b,
-        "signature": b64(signer.sign(domains["binding"].encode() + canon(b)).signature),
+        "signature": encode(
+            signer.sign(domains["binding"].encode() + canonical(b)).signature
+        ),
     }
     r = copy.deepcopy(w["request"])
     definition = schema["x-act-definitions"]["human.add"]
@@ -58,7 +63,7 @@ for name, source_name, signer_seed, accepted in [
         definition={
             "id": "human.add",
             "version": 1,
-            "sha256": hashlib.sha256(canon(definition)).hexdigest(),
+            "sha256": hashlib.sha256(canonical(definition)).hexdigest(),
         },
         act={
             "operation": "human.add",
@@ -73,12 +78,12 @@ for name, source_name, signer_seed, accepted in [
         deadline=c["now"] + 300,
     )
     r["nonce"]["value"] = ""
-    r["nonce"]["value"] = b64(
-        hmac.digest(w["secret"], domains["nonce"].encode() + canon(r), "sha256")
+    r["nonce"]["value"] = encode(
+        hmac.digest(w["secret"], domains["nonce"].encode() + canonical(r), "sha256")
     )
     receipt = {
         "version": 1,
-        "request_bytes": b64(canon(r)),
+        "request_bytes": encode(canonical(r)),
         "binding": binding,
         "id_chain": c["chain"],
         "assertion": assertion(w["private"], -7, r, b["credentials"][0]["id"]),
@@ -88,7 +93,7 @@ for name, source_name, signer_seed, accepted in [
         accept=accepted,
         request=r,
         receipt=receipt,
-        nonce_key=b64(w["secret"]),
+        nonce_key=encode(w["secret"]),
         expected_namespace_issuer=did_key_from_signing_key(bytes([1]) * 32),
     )
     if not accepted:

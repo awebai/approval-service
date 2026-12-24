@@ -139,13 +139,13 @@ def test_malformed_outer_input_is_a_named_refusal(field, value):
 
 
 def test_cose_private_key_duplicate_or_trailing_object_is_refused():
-    from receipts import b64
+    from approval_service.encoding import encode
 
     for suffix in (b"\xa0",):
         w = fixture()
         b = w["receipt"]["binding"]["binding"]
         raw = __import__("base64").urlsafe_b64decode(b["credentials"][0]["key"] + "==")
-        b["credentials"][0]["key"] = b64(raw + suffix)
+        b["credentials"][0]["key"] = encode(raw + suffix)
         w["receipt"]["binding"] = resign(w, b)
         with pytest.raises(Refused):
             check(w)
@@ -209,7 +209,9 @@ def test_shared_corpus_keeps_all_review_neighbors():
     "variant", ["cross-origin-absent", "leading-whitespace", "explicit-port"]
 )
 def test_legitimate_raw_client_data_variants_keep_their_signed_bytes(variant):
-    from receipts import canon, signed_client
+    from receipts import signed_client
+
+    from approval_service.canonical import canonical
 
     w = fixture()
     if variant == "explicit-port":
@@ -219,10 +221,10 @@ def test_legitimate_raw_client_data_variants_keep_their_signed_bytes(variant):
 
     def body(c):
         if variant == "cross-origin-absent":
-            return canon({k: v for k, v in c.items() if k != "crossOrigin"})
+            return canonical({k: v for k, v in c.items() if k != "crossOrigin"})
         if variant == "leading-whitespace":
-            return b" " + canon(c)
-        return canon(c)
+            return b" " + canonical(c)
+        return canonical(c)
 
     signed_client(w, body)
     assert check(w).grade == "passkey_uv"

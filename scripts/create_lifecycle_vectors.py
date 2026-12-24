@@ -17,9 +17,11 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
 from nacl.signing import SigningKey
 
+from approval_service.canonical import canonical
+from approval_service.encoding import encode
+
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / "tests"))
-from receipts import b64, canon
 
 out = root / "vectors/enrollment-lifecycle-v1.json"
 if out.exists():
@@ -40,21 +42,23 @@ def prefix(k):
 
 
 def digest(k, v):
-    return "sha256:" + hashlib.sha256(prefix(k) + canon(v)).hexdigest()
+    return "sha256:" + hashlib.sha256(prefix(k) + canonical(v)).hexdigest()
 
 
 def sign(field, k, v):
     return {
         field: copy.deepcopy(v),
-        "signature": b64(issuer.sign(prefix(k) + canon(v)).signature),
+        "signature": encode(issuer.sign(prefix(k) + canonical(v)).signature),
     }
 
 
 def assertion(r, private, credential):
-    client = canon(
+    client = canonical(
         {
             "type": "webauthn.get",
-            "challenge": b64(hashlib.sha256(prefix("request") + canon(r)).digest()),
+            "challenge": encode(
+                hashlib.sha256(prefix("request") + canonical(r)).digest()
+            ),
             "origin": base["origin"],
             "crossOrigin": False,
         }
@@ -62,9 +66,9 @@ def assertion(r, private, credential):
     auth = hashlib.sha256(base["rp_id"].encode()).digest() + bytes([5]) + bytes(4)
     return {
         "id": credential,
-        "client_data_json": b64(client),
-        "authenticator_data": b64(auth),
-        "signature": b64(
+        "client_data_json": encode(client),
+        "authenticator_data": encode(auth),
+        "signature": encode(
             private.sign(
                 auth + hashlib.sha256(client).digest(), ec.ECDSA(hashes.SHA256())
             )
@@ -77,15 +81,17 @@ def reference(id):
     return {
         "id": id,
         "version": d["version"],
-        "sha256": hashlib.sha256(canon(d)).hexdigest(),
+        "sha256": hashlib.sha256(canonical(d)).hexdigest(),
     }
 
 
 def resign_request(r):
     r["nonce"]["value"] = ""
-    r["nonce"]["value"] = b64(
+    r["nonce"]["value"] = encode(
         hmac.digest(
-            b"issuer-owned-lifecycle-test-secret", prefix("nonce") + canon(r), "sha256"
+            b"issuer-owned-lifecycle-test-secret",
+            prefix("nonce") + canonical(r),
+            "sha256",
         )
     )
     return r
@@ -101,7 +107,7 @@ def world(mode):
     old_private = ec.derive_private_key(13, ec.SECP256R1())
     old_n = old_private.public_key().public_numbers()
     old_body = old["binding"]["binding"]
-    old_body["credentials"][0]["key"] = b64(
+    old_body["credentials"][0]["key"] = encode(
         cbor2.dumps(
             {
                 1: 2,
@@ -123,7 +129,7 @@ def world(mode):
     )
     resign_request(old_r)
     old["creation_receipt"].update(
-        request_bytes=b64(canon(old_r)),
+        request_bytes=encode(canonical(old_r)),
         binding=old["binding"],
         assertion=assertion(old_r, old_private, old_body["credentials"][0]["id"]),
     )
@@ -147,7 +153,7 @@ def world(mode):
     cert["issued_at"] = "1970-01-01T00:16:41Z"
     i["pending_certificate"] = {
         "certificate": cert,
-        "signature": b64(issuer.sign(id_certificate_signing_bytes(cert)).signature),
+        "signature": encode(issuer.sign(id_certificate_signing_bytes(cert)).signature),
     }
     c["intent"] = sign("intent", "enrollment_intent", i)
     c["trust"].update(
@@ -159,8 +165,8 @@ def world(mode):
     n = private.public_key().public_numbers()
     entry = copy.deepcopy(b["credentials"][0])
     entry.update(
-        id=b64(bytes([17]) * 32),
-        key=b64(
+        id=encode(bytes([17]) * 32),
+        key=encode(
             cbor2.dumps(
                 {
                     1: 2,
@@ -189,7 +195,7 @@ def world(mode):
     resign_request(r)
     creation = {
         "version": 1,
-        "request_bytes": b64(canon(r)),
+        "request_bytes": encode(canonical(r)),
         "assertion": assertion(r, private, entry["id"]),
         "binding": binding,
         "id_chain": [i["pending_certificate"]],
@@ -261,8 +267,8 @@ def world(mode):
             helper_n = priv.public_key().public_numbers()
             helper_entry = cb["binding"]["credentials"][0]
             helper_entry.update(
-                id=b64(bytes([19]) * 32),
-                key=b64(
+                id=encode(bytes([19]) * 32),
+                key=encode(
                     cbor2.dumps(
                         {
                             1: 2,
@@ -288,7 +294,7 @@ def world(mode):
             chain = [
                 {
                     "certificate": hc,
-                    "signature": b64(
+                    "signature": encode(
                         issuer.sign(id_certificate_signing_bytes(hc)).signature
                     ),
                 }
@@ -303,7 +309,7 @@ def world(mode):
             resign_request(tr)
         receipt = {
             "version": 1,
-            "request_bytes": b64(canon(tr)),
+            "request_bytes": encode(canonical(tr)),
             "binding": cb,
             "id_chain": chain,
             "assertion": assertion(tr, priv, cb["binding"]["credentials"][0]["id"]),

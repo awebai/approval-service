@@ -20,7 +20,10 @@ from nacl.signing import SigningKey
 
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / "tests"))
-from receipts import b64, canon, fixture
+from receipts import fixture
+
+from approval_service.canonical import canonical
+from approval_service.encoding import encode
 
 outputs = [
     root / "vectors" / n
@@ -40,7 +43,7 @@ def domain(n):
 
 
 def hashof(n, value):
-    return "sha256:" + hashlib.sha256(domain(n) + canon(value)).hexdigest()
+    return "sha256:" + hashlib.sha256(domain(n) + canonical(value)).hexdigest()
 
 
 def key(n):
@@ -66,7 +69,7 @@ controller = {"kind": "namespace_controller", "namespace": org, "key": did(issue
 def sign(k, n, field, body):
     return {
         field: copy.deepcopy(body),
-        "signature": b64(k.sign(domain(n) + canon(body)).signature),
+        "signature": encode(k.sign(domain(n) + canonical(body)).signature),
     }
 
 
@@ -83,7 +86,7 @@ def idcert():
     }
     return {
         "certificate": c,
-        "signature": b64(issuer.sign(id_certificate_signing_bytes(c)).signature),
+        "signature": encode(issuer.sign(id_certificate_signing_bytes(c)).signature),
     }
 
 
@@ -114,7 +117,7 @@ trust = {
     "identity_key": did(person_key),
     "certificate": cid,
     "issuer": did(issuer),
-    "issuer_public_key": b64(bytes(issuer.verify_key)),
+    "issuer_public_key": encode(bytes(issuer.verify_key)),
     "observed_at": 1100,
 }
 secret = b"enforcer-test-secret-not-a-production-key"
@@ -134,7 +137,7 @@ def request(purpose="act_approval"):
     r["definition"] = {
         "id": identifier,
         "version": 1,
-        "sha256": hashlib.sha256(canon(definition)).hexdigest(),
+        "sha256": hashlib.sha256(canonical(definition)).hexdigest(),
     }
     target = (
         {"person": person, "certificate": cid, "identity_key": did(person_key)}
@@ -147,20 +150,24 @@ def request(purpose="act_approval"):
     )
     r["act"] = {"operation": identifier, "target": target, "expected_revision": 1}
     r["nonce"] = {"kid": "k1", "value": ""}
-    r["nonce"]["value"] = b64(hmac.digest(secret, domain("nonce") + canon(r), "sha256"))
+    r["nonce"]["value"] = encode(
+        hmac.digest(secret, domain("nonce") + canonical(r), "sha256")
+    )
     return r
 
 
 r = request()
-raw = canon(r)
+raw = canonical(r)
 digest = hashlib.sha256(domain("request") + raw).hexdigest()
 
 
 def assertion(req):
-    client = canon(
+    client = canonical(
         {
             "type": "webauthn.get",
-            "challenge": b64(hashlib.sha256(domain("request") + canon(req)).digest()),
+            "challenge": encode(
+                hashlib.sha256(domain("request") + canonical(req)).digest()
+            ),
             "origin": origin,
             "crossOrigin": False,
         }
@@ -171,16 +178,16 @@ def assertion(req):
     )
     return {
         "id": credential["id"],
-        "client_data_json": b64(client),
-        "authenticator_data": b64(auth),
-        "signature": b64(signature),
+        "client_data_json": encode(client),
+        "authenticator_data": encode(auth),
+        "signature": encode(signature),
     }
 
 
 def receipt(req):
     return {
         "version": 1,
-        "request_bytes": b64(canon(req)),
+        "request_bytes": encode(canonical(req)),
         "binding": binding,
         "id_chain": [certificate],
         "assertion": assertion(req),
@@ -200,21 +207,21 @@ def httpcase(name, purpose, body, who=requester, k=person_key, accept=True, **ch
         "method": "POST",
         "path": S["x-http"]["routes"][purpose],
         "issued_at": 1100,
-        "body_sha256": hashlib.sha256(canon(body)).hexdigest(),
+        "body_sha256": hashlib.sha256(canonical(body)).hexdigest(),
     }
     signed = sign(k, "http_request", "proof", proof)
     case = {
         "id": name,
         "accept": accept,
-        "body": b64(canon(body)),
-        "authorization": "Awsign " + b64(canon(signed)),
+        "body": encode(canonical(body)),
+        "authorization": "Awsign " + encode(canonical(signed)),
         "expected_requester": who,
         "origin": origin,
         "method": "POST",
         "path": proof["path"],
         "purpose": purpose,
         "now": 1100,
-        "expected_preimage": b64(domain("http_request") + canon(proof)),
+        "expected_preimage": encode(domain("http_request") + canonical(proof)),
         "expected_requester_key": who["key"],
     }
     case.update(changes)
@@ -226,7 +233,7 @@ admission = {"team_certificate": None, "id_chain": [certificate]}
 httpcase(
     "submit-exact-key-and-bytes",
     "submit",
-    {"version": 1, "request_bytes": b64(raw), "admission": admission},
+    {"version": 1, "request_bytes": encode(raw), "admission": admission},
 )
 httpcase(
     "poll-same-descriptor",
@@ -270,14 +277,18 @@ for fault in [
                 c["authorization"][7:] + "=" * (-len(c["authorization"][7:]) % 4)
             )
         )
-        packet["signature"] = b64(
-            other.sign(domain("http_request") + canon(packet["proof"])).signature
+        packet["signature"] = encode(
+            other.sign(domain("http_request") + canonical(packet["proof"])).signature
         )
-        c["authorization"] = "Awsign " + b64(canon(packet))
+        c["authorization"] = "Awsign " + encode(canonical(packet))
     elif fault == "wrong-body":
-        c["body"] = b64(
-            canon(
-                {"version": 1, "request_bytes": b64(raw + b" "), "admission": admission}
+        c["body"] = encode(
+            canonical(
+                {
+                    "version": 1,
+                    "request_bytes": encode(raw + b" "),
+                    "admission": admission,
+                }
             )
         )
     elif fault == "wrong-origin":
@@ -303,7 +314,7 @@ for fault in [
         data = __import__("base64").urlsafe_b64decode(
             c["authorization"][7:] + "=" * (-len(c["authorization"][7:]) % 4)
         )
-        c["authorization"] = "Awsign " + b64(data[:-1] + b',"signature":"x"}')
+        c["authorization"] = "Awsign " + encode(data[:-1] + b',"signature":"x"}')
     else:
         packet = json.loads(
             __import__("base64").urlsafe_b64decode(
@@ -311,7 +322,7 @@ for fault in [
             )
         )
         packet["extra"] = "refused"
-        c["authorization"] = "Awsign " + b64(canon(packet))
+        c["authorization"] = "Awsign " + encode(canonical(packet))
     http_cases.append(c)
 c = copy.deepcopy(http_cases[0])
 c.update(id="oldest-allowed-boundary", now=1160)
@@ -328,7 +339,7 @@ intent_body = {
     "requester": controller,
     "origin": origin,
     "rp_id": "awsign.com",
-    "challenge": b64(bytes([17]) * 32),
+    "challenge": encode(bytes([17]) * 32),
     "not_before": 1000,
     "deadline": 1300,
 }
@@ -349,8 +360,8 @@ confirmation["act"]["target"]["binding_commitment"] = hashof(
     "binding_commitment", binding
 )
 confirmation["nonce"]["value"] = ""
-confirmation["nonce"]["value"] = b64(
-    hmac.digest(secret, domain("nonce") + canon(confirmation), "sha256")
+confirmation["nonce"]["value"] = encode(
+    hmac.digest(secret, domain("nonce") + canonical(confirmation), "sha256")
 )
 creation = receipt(confirmation)
 ebody = {
@@ -399,8 +410,8 @@ for phase in ["intent", "pending", "activation"]:
             "trust": trust,
             "expected_person": person,
             "expected_locator": hashof("enrollment_locator", intent),
-            "expected_intent_preimage": b64(
-                domain("enrollment_intent") + canon(intent_body)
+            "expected_intent_preimage": encode(
+                domain("enrollment_intent") + canonical(intent_body)
             ),
             "expected_state": "active" if phase == "activation" else "pending",
         }
@@ -428,13 +439,13 @@ for fault in [
     if fault == "unsupported-definition-version":
         req = copy.deepcopy(confirmation)
         req["definition"]["version"] = 2
-        c["activation"]["creation_receipt"]["request_bytes"] = b64(canon(req))
+        c["activation"]["creation_receipt"]["request_bytes"] = encode(canonical(req))
     elif fault == "confirmation-requester-mismatch":
         req = copy.deepcopy(confirmation)
         req["requester"] = requester
         req["nonce"]["value"] = ""
-        req["nonce"]["value"] = b64(
-            hmac.digest(secret, domain("nonce") + canon(req), "sha256")
+        req["nonce"]["value"] = encode(
+            hmac.digest(secret, domain("nonce") + canonical(req), "sha256")
         )
         cc = receipt(req)
         c["activation"]["creation_receipt"] = cc
@@ -443,7 +454,7 @@ for fault in [
         c["activation"]["evidence"] = sign(issuer, "identity_evidence", "evidence", eb)
         c["expected_error"] = "requester_mismatch"
     elif fault == "malformed-creation-request":
-        c["activation"]["creation_receipt"]["request_bytes"] = b64(b"{}")
+        c["activation"]["creation_receipt"]["request_bytes"] = encode(b"{}")
     elif fault == "wrong-issuer":
         c["issuer_key"] = did(other)
     elif fault == "wrong-requester":
@@ -459,7 +470,9 @@ for fault in [
     elif fault == "wrong-public-key":
         c["trust"]["identity_key"] = did(other)
     elif fault == "changed-binding":
-        c["activation"]["binding"]["binding"]["credentials"][0]["id"] = b64(b"changed")
+        c["activation"]["binding"]["binding"]["credentials"][0]["id"] = encode(
+            b"changed"
+        )
     elif fault == "missing-evidence":
         c["activation"]["evidence"] = None
     elif fault in ["evidence-subject-mismatch", "evidence-receipt-mismatch"]:
@@ -487,7 +500,7 @@ for fault in [
 second_intent_body = copy.deepcopy(intent_body)
 second_certificate = {
     "certificate": second_certificate_body,
-    "signature": b64(
+    "signature": encode(
         issuer.sign(id_certificate_signing_bytes(second_certificate_body)).signature
     ),
 }
@@ -496,7 +509,7 @@ second_intent_body.update(
     pending_certificate=second_certificate,
     identity_key=did(second_key),
     requester=requester,
-    challenge=b64(bytes([18]) * 32),
+    challenge=encode(bytes([18]) * 32),
 )
 second_intent = sign(issuer, "enrollment_intent", "intent", second_intent_body)
 enrollment_cases.append(
@@ -514,8 +527,8 @@ enrollment_cases.append(
         "trust": None,
         "expected_person": second_person,
         "expected_locator": hashof("enrollment_locator", second_intent),
-        "expected_intent_preimage": b64(
-            domain("enrollment_intent") + canon(second_intent_body)
+        "expected_intent_preimage": encode(
+            domain("enrollment_intent") + canonical(second_intent_body)
         ),
         "expected_state": "pending",
     }
@@ -532,17 +545,17 @@ for fault in ["valid", "wrong-nonce", "wrong-presenter", "expired"]:
         expected_credential=credential["id"],
         expected_grade=credential["grade"],
         expected_digest=hashlib.sha256(
-            domain("request") + canon(confirmation)
+            domain("request") + canonical(confirmation)
         ).hexdigest(),
         id="issuer-creation-" + fault,
         phase="creation",
         accept=fault == "valid",
         expected_state="pending",
-        nonce_key=b64(secret),
+        nonce_key=encode(secret),
         trust_source="current issuer plus exact pending certificate; not current person membership",
     )
     if fault == "wrong-nonce":
-        c["nonce_key"] = b64(b"other-secret")
+        c["nonce_key"] = encode(b"other-secret")
         c["expected_error"] = "nonce_invalid"
     elif fault == "wrong-presenter":
         c["presenter"] = {**controller, "key": did(person_key)}
@@ -557,10 +570,10 @@ needs = {
     "version": 1,
     "status": "needs_human",
     "approval_origin": origin,
-    "request_bytes": b64(raw),
+    "request_bytes": encode(raw),
     "digest": digest,
 }
-presentation = {"version": 1, "request_bytes": b64(raw), "receipt": receipt(r)}
+presentation = {"version": 1, "request_bytes": encode(raw), "receipt": receipt(r)}
 base = {
     "http_status": 428,
     "expected_approver_person": person,
@@ -572,7 +585,7 @@ base = {
     "request": r,
     "presenter": requester,
     "trust": trust,
-    "nonce_key": b64(secret),
+    "nonce_key": encode(secret),
     "origin": origin,
     "now": 1100,
     "required_grade": "passkey_uv",
@@ -599,7 +612,7 @@ for fault in [
         c["phase"] = "needs_human"
         c["http_status"] = 200
     elif fault == "changed-R":
-        c["presentation"]["request_bytes"] = b64(raw + b" ")
+        c["presentation"]["request_bytes"] = encode(raw + b" ")
     elif fault == "wrong-digest":
         c["phase"] = "needs_human"
         c["needs_human"]["digest"] = "0" * 64
@@ -611,14 +624,14 @@ for fault in [
     elif fault == "expired":
         c["now"] = 1300
     elif fault == "wrong-nonce-secret":
-        c["nonce_key"] = b64(b"other-secret")
+        c["nonce_key"] = encode(b"other-secret")
     elif fault == "binding-origin-not-allowed":
         c["origin"] = "https://other.example"
     else:
         c["request"] = confirmation
         c["presentation"] = {
             "version": 1,
-            "request_bytes": b64(canon(confirmation)),
+            "request_bytes": encode(canonical(confirmation)),
             "receipt": creation,
         }
     enforcer_cases.append(c)
@@ -633,8 +646,8 @@ for name, error in [
         changed["definition"]["id"] = "unbundled"
     else:
         changed["act"]["uncovered_default"] = "refuse"
-    changed_raw = canon(changed)
-    c["needs_human"]["request_bytes"] = b64(changed_raw)
+    changed_raw = canonical(changed)
+    c["needs_human"]["request_bytes"] = encode(changed_raw)
     c["needs_human"]["digest"] = hashlib.sha256(
         domain("request") + changed_raw
     ).hexdigest()
@@ -685,7 +698,7 @@ EXPECTED_ERRORS = {
 for case in http_cases:
     if case["accept"]:
         case.update(
-            test_signing_seed=b64(
+            test_signing_seed=encode(
                 bytes(
                     issuer
                     if case["expected_requester"]["kind"] == "namespace_controller"
