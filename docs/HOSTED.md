@@ -100,7 +100,7 @@ else. Where each value comes from:
 | Setting | From |
 | --- | --- |
 | `AWSIGN_ORIGIN`, `AWSIGN_RP_ID` | the decided address ([section 2](#2-the-address)) |
-| `AWSIGN_DATABASE_URL_FILE` | the secret file's fixed path ([section 3](#3-database)) |
+| `AWSIGN_DATABASE_URL_FILE` | the secret file's fixed path; the file is made in [section 7](#7-order-of-first-deployment) |
 | `AWID_REGISTRY_URL` | the registry the new product's organisations are registered at; read with no credential |
 | `AWSIGN_GRADING`, `AWSIGN_MDS_CACHE` | hardware grading, its cache on the disk ([section 6](#6-hardware-grading-and-the-metadata-disk)) |
 | `AWSIGN_TRUSTED_PROXY_IPS` | Render's balancer range and Cloudflare's published ranges ([section 5](#5-client-addresses-behind-renders-proxy)) |
