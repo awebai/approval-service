@@ -77,7 +77,10 @@ def test_unchanged_manifest_refetches_crls_once_the_refresh_interval_passes(
     assert grading.refresh(now=NOW) is False
     assert len(transport[2]) == count
     # Once it has passed, the same manifest is re-verified with a fresh CRL.
-    grading._refreshed_at -= CRL_REFRESH_SECONDS + 1
+    grading._installed = (
+        grading._installed[0],
+        grading._installed[1] - CRL_REFRESH_SECONDS - 1,
+    )
     assert grading.refresh(now=NOW) is True
     assert transport[2][count:] == ["/crl"]
     assert grading._reload_error is None

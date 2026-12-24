@@ -22,15 +22,24 @@ from .registration import check_registration
 CRL_REFRESH_SECONDS = 3600
 
 
+def _within_interval(attempt, digest):
+    """True when attempt is (digest, monotonic time) under CRL_REFRESH_SECONDS old."""
+    return (
+        attempt is not None
+        and attempt[0] == digest
+        and time.monotonic() - attempt[1] < CRL_REFRESH_SECONDS
+    )
+
+
 @dataclass
 class EnrollmentGrading:
     mode: str
     _snapshot: Snapshot | None
     _cache_dir: Path | None = None
     _manifest_path: Path | None = None
-    _manifest_digest: bytes | None = None
     _reload_error: str | None = None
-    _refreshed_at: float | None = None  # time.monotonic() of the last success
+    # (manifest digest, time.monotonic()) of the snapshot in use
+    _installed: tuple[bytes, float] | None = None
 
     def __post_init__(self):
         if self.mode not in ("hardware", "passkey_only"):
@@ -98,11 +107,9 @@ class EnrollmentGrading:
         try:
             raw = self._manifest_bytes(self._manifest_path)
             digest = hashlib.sha256(raw).digest()
-            if (
-                digest == self._manifest_digest
-                and self._refreshed_at is not None
-                and time.monotonic() - self._refreshed_at < CRL_REFRESH_SECONDS
-            ):
+            # The installed manifest is fetched again only after the interval,
+            # for fresh CRLs. A changed manifest at once.
+            if _within_interval(self._installed, digest):
                 self._reload_error = None
                 return False
             manifest = json.loads(raw)
@@ -113,9 +120,8 @@ class EnrollmentGrading:
             self._reload_error = "metadata_reload_failed"
             raise
         self._snapshot = replacement
-        self._manifest_digest = digest
         self._reload_error = None
-        self._refreshed_at = time.monotonic()
+        self._installed = (digest, time.monotonic())
         return True
 
     def check(self, response, *, expected_challenge, origin, rp_id, now=None):
